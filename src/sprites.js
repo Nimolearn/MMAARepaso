@@ -119,7 +119,7 @@ function drawExpr(c, X, Y, dir, L) {
   const C = L.shirt, Cc = shade(L.shirt, -.28);
   const hideL = () => { if (front) { P(1, 11, 1, 2, O); P(2, 11, 1, 2, C); P(1, 13, 2, 1, O); } };
   const hideR = () => { if (front) { P(14, 11, 1, 2, O); P(13, 11, 1, 2, C); P(13, 13, 2, 1, O); } };
-  const armUp = (side, lift) => { const x = side === "L" ? -2 : 14; P(x, 2 - lift, 4, 10, O); P(x + 1, 3 - lift, 2, 8, C); P(x, -1 - lift, 4, 4, O); P(x + 1, 0 - lift, 2, 2, S); };
+  const armUp = (side, lift) => { const x = side === "L" ? -1 : 15; P(x - 1, 7 - lift, 3, 5 + lift, O); P(x, 8 - lift, 1, 3 + lift, C); P(x - 1, 4 - lift, 3, 4, O); P(x, 5 - lift, 1, 2, S); };
   if (e === "love") { eyes("happy"); mouth("smile"); blush(); const b = Math.sin(t / 150) * 1.5; c.save(); c.font = "8px sans-serif"; c.fillText("❤", X + 12, Y - 1 + b); c.restore(); }
   else if (e === "laugh") { eyes("closed"); mouth("open"); blush(); if (front && Math.floor(t / 300) % 2) { P(2, 7, 1, 2, "#7fd0ff"); P(13, 7, 1, 2, "#7fd0ff"); } }
   else if (e === "clap") { hideL(); hideR(); eyes("happy"); mouth("smile"); const g = Math.floor(t / 110) % 2; hand(g ? 6 : 4, 10); hand(g ? 8 : 10, 10); if (g) { P(7, 8, 2, 1, "#ffd84a"); } }
