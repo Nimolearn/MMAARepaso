@@ -273,3 +273,4 @@ body.prof #rotate{display:none!important}
 .ohead .btn{font-family:Nunito,sans-serif;font-weight:800;font-size:14px;border-radius:12px;border:2px solid #7a3d00;background:linear-gradient(#ffe08a,#f7a531);color:#3a1a00;box-shadow:0 3px 0 #7a3d00}
 .ohead .btn.ghost{background:rgba(255,255,255,.1);color:#f6ecd6;border-color:rgba(255,216,120,.6);box-shadow:none}
 #ohint{color:#f6ecd6}
+.pw{position:relative}.pw input{padding-right:44px!important}.pw .eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;font-size:20px;cursor:pointer;padding:2px 4px;line-height:1}

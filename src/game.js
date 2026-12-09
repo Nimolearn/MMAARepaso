@@ -1097,11 +1097,12 @@ setInterval(() => voiceSync(), 1000);
 const PORTADA = new Image(); PORTADA.onload = () => $("#login").classList.add("hasimg"); PORTADA.src = "img/portada.jpg";
 const MAPIMG = new Image(); MAPIMG.src = "img/mapa.jpg";
 function showLogin() {
+  $("#leye").onclick = () => { const k = $("#lkey"), show = k.type === "password"; k.type = show ? "text" : "password"; $("#leye").textContent = show ? "🙈" : "👁"; k.focus(); };
   $("#login").classList.remove("hide");
   const prev = load();
   $("#lgroup").innerHTML = GROUPS.map(g => `<option value="${esc(g)}">Grupo ${esc(g)}</option>`).join("") + `<option value="otro">Otro</option>`;
   const st = { tone: prev ? prev.tone : 0, hair: prev ? prev.hair : 0, g: prev && prev.g || "chico" };
-  if (PLAYPROF || localStorage.getItem("nimolearn_key") === "ok") $("#lkey").closest(".lcol").querySelectorAll("#lkey").forEach(e => { e.previousElementSibling.style.display = "none"; e.style.display = "none"; });
+  if (PLAYPROF || localStorage.getItem("nimolearn_key") === "ok") { const pw = $("#lkey").closest(".pw"); pw.previousElementSibling.style.display = "none"; pw.style.display = "none"; }
   let fresh = false;
   if (prev) { $("#lname").value = prev.name; $("#lgroup").value = prev.group; $("#lcont").textContent = `▶ Continuar como ${prev.name}`;
     let nb = $("#lnew"); if (!nb) { nb = document.createElement("button"); nb.type = "button"; nb.id = "lnew"; nb.className = "btn ghost"; $("#lcont").after(nb); }

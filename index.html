@@ -282,6 +282,7 @@ body.prof #rotate{display:none!important}
 .ohead .btn{font-family:Nunito,sans-serif;font-weight:800;font-size:14px;border-radius:12px;border:2px solid #7a3d00;background:linear-gradient(#ffe08a,#f7a531);color:#3a1a00;box-shadow:0 3px 0 #7a3d00}
 .ohead .btn.ghost{background:rgba(255,255,255,.1);color:#f6ecd6;border-color:rgba(255,216,120,.6);box-shadow:none}
 #ohint{color:#f6ecd6}
+.pw{position:relative}.pw input{padding-right:44px!important}.pw .eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;font-size:20px;cursor:pointer;padding:2px 4px;line-height:1}
 </style>
 </head>
 <body>
@@ -298,7 +299,7 @@ body.prof #rotate{display:none!important}
           <label>Tu nombre</label>
           <input id="lname" maxlength="24" placeholder="Nombre y primer apellido" required>
           <label>Clave de acceso</label>
-          <input id="lkey" type="password" placeholder="La clave que te ha dado el profe" autocomplete="off">
+          <div class="pw"><input id="lkey" type="password" placeholder="La clave que te ha dado el profe" autocomplete="off"><button type="button" class="eye" id="leye" title="Mostrar u ocultar la clave">👁</button></div>
           <label>Tu grupo</label>
           <select id="lgroup"></select>
           <label>Perfil</label><div id="lgen" class="sws"></div>
@@ -1522,7 +1523,7 @@ if (Q.has("profe")) document.querySelectorAll("#game #chatlog, #game #tiles, #ga
 const SALA = (Q.get("sala") || "repaso-final").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30) || "repaso-final";
 const IS_PROF = Q.has("profe");
 const PLAYPROF = !IS_PROF && Q.has("jugarprofe");
-const BUILD = "NLB1796847910";
+const BUILD = "NLB1796849018";
 // Si hay una versión nueva publicada, avisar para recargar (evita versiones viejas en caché)
 setInterval(async () => { if (location.protocol !== "https:") return; try { const t = await fetch(location.pathname + "?nocache=" + Date.now(), { cache: "no-store" }).then(r => r.text()); const m = t.match(/NLB(\d{9,})/); if (m && "NLB" + m[1] !== BUILD && !document.querySelector("#upd")) { document.body.insertAdjacentHTML("beforeend", `<div id="upd" style="position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:70;background:#ffd84a;border:3px solid #22202b;padding:8px 12px;font-family:monospace;box-shadow:4px 4px 0 #22202b">✨ Hay una versión nueva del juego <button class="btn sm" onclick="location.reload()">Actualizar</button></div>`); } } catch (e) {} }, 60000);
 const PROF_PIN = "nimo2026";
@@ -2614,11 +2615,12 @@ setInterval(() => voiceSync(), 1000);
 const PORTADA = new Image(); PORTADA.onload = () => $("#login").classList.add("hasimg"); PORTADA.src = "img/portada.jpg";
 const MAPIMG = new Image(); MAPIMG.src = "img/mapa.jpg";
 function showLogin() {
+  $("#leye").onclick = () => { const k = $("#lkey"), show = k.type === "password"; k.type = show ? "text" : "password"; $("#leye").textContent = show ? "🙈" : "👁"; k.focus(); };
   $("#login").classList.remove("hide");
   const prev = load();
   $("#lgroup").innerHTML = GROUPS.map(g => `<option value="${esc(g)}">Grupo ${esc(g)}</option>`).join("") + `<option value="otro">Otro</option>`;
   const st = { tone: prev ? prev.tone : 0, hair: prev ? prev.hair : 0, g: prev && prev.g || "chico" };
-  if (PLAYPROF || localStorage.getItem("nimolearn_key") === "ok") $("#lkey").closest(".lcol").querySelectorAll("#lkey").forEach(e => { e.previousElementSibling.style.display = "none"; e.style.display = "none"; });
+  if (PLAYPROF || localStorage.getItem("nimolearn_key") === "ok") { const pw = $("#lkey").closest(".pw"); pw.previousElementSibling.style.display = "none"; pw.style.display = "none"; }
   let fresh = false;
   if (prev) { $("#lname").value = prev.name; $("#lgroup").value = prev.group; $("#lcont").textContent = `▶ Continuar como ${prev.name}`;
     let nb = $("#lnew"); if (!nb) { nb = document.createElement("button"); nb.type = "button"; nb.id = "lnew"; nb.className = "btn ghost"; $("#lcont").after(nb); }
