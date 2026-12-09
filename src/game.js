@@ -4,6 +4,7 @@ const Q = new URLSearchParams(location.search);
 if (Q.has("profe")) document.querySelectorAll("#game #chatlog, #game #tiles, #game #net").forEach(e => e.remove()); else document.getElementById("profp").remove();
 const SALA = (Q.get("sala") || "repaso-final").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30) || "repaso-final";
 const IS_PROF = Q.has("profe");
+const PLAYPROF = !IS_PROF && Q.has("jugarprofe");
 const PROF_PIN = "nimo2026";
 const ACCESS_KEY = "UNIRRepasoMMAA";
 let SHEET_URL = Q.get("hoja") || localStorage.getItem("nimolearn_sheet") || window.NIMO_SHEET || "https://script.google.com/macros/s/AKfycbxZBqSYssKaC0p3-kJE_nYAHpH2KI4tcDYpL3_rb8_xMqJIQZAuKnovh-rR9kros-u9/exec";
@@ -11,7 +12,7 @@ const wallLive = [];
 const GROUPS = (Q.get("grupos") || "1,3,5").split(",").map(s => s.trim()).filter(Boolean);
 const BROKERS = ["wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt"];
 const BASE = `nimolearn/v1/${SALA}`;
-const LS = `nimolearn_${SALA}`;
+const LS = `nimolearn_${SALA}` + (PLAYPROF ? "_profe" : "");
 const COIN = { first: 30, retry: 15, open: 25, resource: 20, quick: 15, crystal: 50, chat: 2, chatMax: 20, kudos: 10 };
 const ALL = WORLDS.concat([TOWER]);
 const WBYID = Object.fromEntries(ALL.map(w => [w.id, w]));
@@ -203,10 +204,11 @@ function render(t) {
   const m = getMap(world);
   cx.setTransform(S, 0, 0, S, 0, 0);
   drawMap(cx, m, t);
+  if (voice.on && !IS_PROF) { cx.save(); cx.beginPath(); cx.arc(player.px + 8, player.py + 8, VR * T, 0, Math.PI * 2); cx.fillStyle = "rgba(127,208,255,.10)"; cx.fill(); cx.setLineDash([4, 4]); cx.strokeStyle = "rgba(127,208,255,.7)"; cx.lineWidth = 1; cx.stroke(); cx.restore(); }
   // entidades ordenadas por y
   const ents = [];
   m.npcs.forEach(n => ents.push({ y: n.y * T, f: () => drawNPC(cx, n, t) }));
-  Object.values(others).forEach(o => { if (o.world !== world || now() - o.seen > 15000) return; o.rx += (o.x * T - o.rx) * .25; o.ry += (o.y * T - o.ry) * .25; const mv = Math.abs(o.x * T - o.rx) + Math.abs(o.y * T - o.ry) > 1; if (o.pet) ents.push({ y: o.ry - 1, f: () => drawPet(cx, o.rx - 8, o.ry + 4, o.pet, t) }); ents.push({ y: o.ry, f: () => { drawChar(cx, o.rx, o.ry, o.dir || "down", mv ? Math.floor(t / 120) : 0, lookOf(o)); nameTag(cx, o.rx, o.ry, o.name + (o.media ? " 🎙" : ""), "#ffe9a8"); } }); });
+  Object.values(others).forEach(o => { if (o.world !== world || now() - o.seen > 15000) return; o.rx += (o.x * T - o.rx) * .25; o.ry += (o.y * T - o.ry) * .25; const mv = Math.abs(o.x * T - o.rx) + Math.abs(o.y * T - o.ry) > 1; if (o.pet) ents.push({ y: o.ry - 1, f: () => drawPet(cx, o.rx - 8, o.ry + 4, o.pet, t) }); ents.push({ y: o.ry, f: () => { drawChar(cx, o.rx, o.ry, o.dir || "down", mv ? Math.floor(t / 120) : 0, lookOf(o)); nameTag(cx, o.rx, o.ry, o.name + (o.peer && voice.calls[o.peer] ? " 🔊" : o.media ? " 🎙" : ""), "#ffe9a8"); } }); });
   if (me.pet) { const pt = player.petPos || (player.petPos = { x: player.px, y: player.py }); const off = { up: [0, 10], down: [0, -10], left: [10, 0], right: [-10, 0] }[player.dir]; pt.x += (player.px + off[0] - pt.x) * .08; pt.y += (player.py + off[1] - pt.y) * .08; ents.push({ y: pt.y, f: () => drawPet(cx, pt.x + 2, pt.y + 4, me.pet, t) }); }
   ents.push({ y: player.py, f: () => { if (has("aura")) { cx.fillStyle = `rgba(255,216,74,${.25 + Math.sin(t / 200) * .15})`; cx.fillRect(player.px - 2, player.py - 4, 20, 22); } drawChar(cx, player.px, player.py, player.dir, player.moving ? Math.floor(t / 120) : 0, lookOf(me)); nameTag(cx, player.px, player.py, me.name, "#9bf6ff"); } });
   ents.sort((a, b) => a.y - b.y).forEach(e => e.f());
@@ -267,6 +269,8 @@ cv.addEventListener("click", e => {
   if (!me || modalOpen()) return;
   const r = cv.getBoundingClientRect(); const x = Math.floor((e.clientX - r.left) / r.width * MW), y = Math.floor((e.clientY - r.top) / r.height * MH);
   const m = getMap(world);
+  const op = Object.values(others).find(o => o.world === world && now() - o.seen < 15000 && Math.abs(o.x - x) <= 0 && Math.abs(o.y - y) <= 1 && (o.y === y || o.y === y + 1));
+  if (op) return openDM(op.prof ? "profe" : op.id, op.name);
   const npc = m.npcs.find(n => n.x === x && n.y === y);
   const portal = m.portals.find(p => p.x === x && p.y === y);
   const goals = [];
@@ -656,6 +660,23 @@ setInterval(() => { if (overOn) renderOver(); }, 3000);
 (function ol(t) { if (overOn && $("#ocv")) drawOver(t); requestAnimationFrame(ol); })(0);
 
 
+
+// ---------- Chat privado ----------
+const dms = {}; let dmWith = null;
+document.body.insertAdjacentHTML("beforeend", `<div id="dm" class="hide"><div class="dmh"><b id="dmname"></b><button id="dmx" title="Cerrar">✕</button></div><div id="dmlog"></div><form id="dmform"><input id="dmin" maxlength="300" autocomplete="off" placeholder="Mensaje privado..."><button class="btn sm">➤</button></form></div>`);
+function openDM(id, name) { if (!id || id === DMID) return; dmWith = { id, name }; $("#dmname").textContent = "💬 " + name; $("#dm").classList.remove("hide"); renderDM(); setTimeout(() => $("#dmin").focus(), 50); }
+function renderDM() { if (!dmWith) return; const l = dms[dmWith.id] || []; $("#dmlog").innerHTML = l.map(m => `<div class="cm ${m.from === DMID ? "mine" : ""}"><b>${esc(m.from === DMID ? "Tú" : m.fromName)}</b><span>${esc(m.text)}</span></div>`).join("") || `<p class="mini">Solo lo veis ${esc(dmWith.name)} y tú. ¡Saluda!</p>`; $("#dmlog").scrollTop = 1e6; }
+function gotDM(d) {
+  (dms[d.from] = dms[d.from] || []).push(d); try { sfx.ok(); } catch (e) {}
+  if (dmWith && dmWith.id === d.from && !$("#dm").classList.contains("hide")) renderDM();
+  else if (!dmWith || $("#dm").classList.contains("hide")) openDM(d.from, d.fromName);
+  else toast(`💬 <b>${esc(d.fromName)}</b>: ${esc(d.text.slice(0, 60))}`, 4000);
+}
+$("#dmx").onclick = () => { $("#dm").classList.add("hide"); };
+$("#dmform").onsubmit = e => { e.preventDefault(); e.stopPropagation(); const v = $("#dmin").value.trim(); if (!v || !dmWith) return; const d = { from: DMID, fromName: IS_PROF ? "👨‍🏫 Profe" : me.name, to: dmWith.id, toName: dmWith.name, text: v.slice(0, 300), t: now() }; pub("dm", d); (dms[dmWith.id] = dms[dmWith.id] || []).push(d); $("#dmin").value = ""; renderDM(); };
+$("#dmin").addEventListener("keydown", e => e.stopPropagation());
+$("#bVoice") && ($("#bVoice").onclick = () => { if (voice.on) voiceStop(); else voiceStart(false); });
+
 // ---------- Muro de respuestas ----------
 async function openWall(filterCh) {
   openModal(`<div class="chead"><span class="tag">Muro de respuestas</span><h2>📜 Lo que ha respondido la clase</h2></div><div class="pf"><select id="wsel"><option value="">Todos los mundos</option>${ALL.map(w => `<option value="${w.id}">${w.id}. ${esc(w.name)}</option>`).join("")}</select><input id="wq" placeholder="Buscar reto o nombre" value="${esc(filterCh || "")}"></div><div id="wlist"><p class="mini">Cargando...</p></div>`, "wide");
@@ -714,13 +735,14 @@ function openShop() {
 }
 $("#bShop").onclick = () => openShop();
 $("#bHelp").onclick = () => openNimo();
-function setMuted(m) { muted = m; localStorage.setItem("nimolearn_mute", m ? "1" : ""); if (MUSIC.on === muted) MUSIC.toggle(); if (muted) MUSIC.stop(); document.querySelectorAll(".bmute").forEach(b => b.textContent = muted ? "🔇 Música: NO" : "🎵 Música: SÍ"); if (!muted && !$("#game").classList.contains("hide")) playMusic(); }
+function setMuted(m) { muted = m; localStorage.setItem("nimolearn_mute", m ? "1" : "0"); if (MUSIC.on === muted) MUSIC.toggle(); if (muted) MUSIC.stop(); document.querySelectorAll(".bmute").forEach(b => b.textContent = muted ? "🔇 Música: NO" : "🎵 Música: SÍ"); if (!muted && !$("#game").classList.contains("hide")) playMusic(); }
 document.querySelectorAll(".bmute").forEach(b => b.onclick = () => setMuted(!muted));
-setMuted(localStorage.getItem("nimolearn_mute") === "1");
+setMuted(localStorage.getItem("nimolearn_mute") !== "0");
 
 // ---------- Red (MQTT) ----------
 let mq = null, online = false;
-const myId = (load() && load().id) || uid();
+const myId = IS_PROF ? "profe-" + uid() : PLAYPROF ? "profe-juega" : ((load() && load().id) || uid());
+const DMID = (IS_PROF || PLAYPROF) ? "profe" : myId;
 function connect() {
   let bi = 0;
   const tryB = () => {
@@ -738,7 +760,7 @@ function connect() {
 function setNet(on) { const e = $("#net"); if (e) { e.textContent = on ? "● en línea" : "○ conectando..."; e.className = on ? "on" : ""; } }
 function pub(sub, obj) { if (mq && online) mq.publish(BASE + "/" + sub, JSON.stringify(obj)); }
 let lastPres = 0, presTimer = null;
-function presenceObj() { return { id: myId, name: me.name, group: me.group, world, x: player.x, y: player.y, dir: player.dir, skin: me.skin, tone: me.tone, hair: me.hair, pet: me.pet || null, coins: me.coins, done: Object.keys(me.done), cry: crystals(me), media: voice.on ? (voice.cam ? "v" : "a") : null, peer: voice.peerId || null, t: now() }; }
+function presenceObj() { return { id: myId, prof: PLAYPROF || undefined, name: (PLAYPROF ? "👨‍🏫 " : "") + me.name, group: me.group, world, x: player.x, y: player.y, dir: player.dir, skin: me.skin, tone: me.tone, hair: me.hair, pet: me.pet || null, coins: me.coins, done: Object.keys(me.done), cry: crystals(me), media: voice.on ? (voice.cam ? "v" : "a") : null, peer: voice.peerId || null, t: now() }; }
 function sendPresence(force) {
   if (!me || IS_PROF) return;
   const n = now();
@@ -760,6 +782,7 @@ function onMsg(sub, d) {
     if (!IS_PROF) { renderPlayers(); voiceSync(); } else profDirty = true;
   } else if (sub === "leave") { delete others[d.id]; if (roster[d.id]) roster[d.id].seen = 0; renderPlayers(); profDirty = true; voiceDrop(d.id); }
   else if (sub === "chat") { chatLog.push(d); if (chatLog.length > 300) chatLog.shift(); renderChat(); if (IS_PROF) profChat(d); else if (d.id !== myId && !sideOpen("chat")) { $("#bChat").classList.add("ping"); } }
+  else if (sub === "dm") { if (d.to === DMID && d.from !== DMID) gotDM(d); }
   else if (sub === "ans") { if (IS_PROF) profAns(d); else if (d.kind !== "link" && d.id !== myId) { wallLive.push(d); if (wallLive.length > 500) wallLive.shift(); } }
   else if (sub === "cfg") { if (d.sheet && d.sheet !== SHEET_URL) { SHEET_URL = d.sheet; localStorage.setItem("nimolearn_sheet", SHEET_URL); } }
   else if (sub === "kudos") { if (d.to === myId && !IS_PROF) { addCoins(COIN.kudos, `🙌 de ${d.fromName}`); } chatSys(`🙌 ${d.fromName} da las gracias a ${d.toName}`, true); }
@@ -774,6 +797,7 @@ function onMsg(sub, d) {
   }
 }
 function sendAnswer(ch, ok, tries, text, kind) {
+  if (PLAYPROF) return;
   const d = { id: myId, name: me.name, group: me.group, world, ch: ch.id, title: ch.title, ok, tries, text: (text || "").slice(0, 3000), kind: kind || "ans", t: now() };
   pub("ans", d);
   if (d.kind !== "link") wallLive.push(d);
@@ -804,7 +828,9 @@ function renderPlayers() {
   const box = $("#plist"); if (!box || IS_PROF) return;
   const live = Object.values(others).filter(o => now() - o.seen < 15000);
   $("#pcount").textContent = live.length + 1;
-  box.innerHTML = [`<div class="pl me"><b>${esc(me.name)} (tú)</b><span>📍 ${esc(world ? WBYID[world].name : "Aula Nimo")}</span></div>`].concat(live.sort((a, b) => (a.world === world ? -1 : 1)).map(o => `<div class="pl"><b>${esc(o.name)}</b> <i>G${esc(o.group)}</i>${o.media ? " 🎙" : ""}<span>📍 ${esc(o.world ? (WBYID[o.world] || {}).name : "Aula Nimo")} · 💎${(o.cry || []).length}</span><div class="pb">${o.world !== world && has("tp") && unlocked(o.world) ? `<button class="btn sm" data-go="${esc(o.id)}">🌀 Ir con ${esc(o.name.split(" ")[0])}</button>` : ""}<button class="btn sm ghost" data-ku="${esc(o.id)}" ${kudosGiven.has(o.id) ? "disabled" : ""} title="Dale las gracias si te ha ayudado (+${COIN.kudos} 🪙 para esa persona)">🙌</button></div></div>`)).join("");
+  box.innerHTML = [`<div class="pl me"><b>${esc(me.name)} (tú)</b><span>📍 ${esc(world ? WBYID[world].name : "Aula Nimo")}</span></div>`].concat(live.sort((a, b) => (a.world === world ? -1 : 1)).map(o => `<div class="pl"><b>${esc(o.name)}</b> <i>G${esc(o.group)}</i>${o.media ? " 🎙" : ""}<span>📍 ${esc(o.world ? (WBYID[o.world] || {}).name : "Aula Nimo")} · 💎${(o.cry || []).length}</span><div class="pb">${o.world !== world && has("tp") && unlocked(o.world) ? `<button class="btn sm" data-go="${esc(o.id)}">🌀 Ir con ${esc(o.name.split(" ")[0])}</button>` : ""}<button class="btn sm" data-dm="${esc(o.prof ? "profe" : o.id)}" data-dmn="${esc(o.name)}" title="Chat privado">💬</button><button class="btn sm ghost" data-ku="${esc(o.id)}" ${kudosGiven.has(o.id) ? "disabled" : ""} title="Dale las gracias si te ha ayudado (+${COIN.kudos} 🪙 para esa persona)">🙌</button></div></div>`)).join("");
+  if (!live.some(o => o.prof)) box.insertAdjacentHTML("beforeend", `<div class="pl"><b>👨‍🏫 Profe</b><span>Escríbele en privado si tienes una duda</span><div class="pb"><button class="btn sm" data-dm="profe" data-dmn="👨‍🏫 Profe">💬 Privado</button></div></div>`);
+  box.querySelectorAll("[data-dm]").forEach(b => b.onclick = () => openDM(b.dataset.dm, b.dataset.dmn));
   box.querySelectorAll("[data-go]").forEach(b => b.onclick = () => teleportTo(b.dataset.go));
   box.querySelectorAll("[data-ku]").forEach(b => b.onclick = () => { const o = others[b.dataset.ku]; if (!o || kudosGiven.has(o.id)) return; kudosGiven.add(o.id); pub("kudos", { from: myId, fromName: me.name, to: o.id, toName: o.name }); renderPlayers(); });
 }
@@ -828,6 +854,7 @@ async function voiceStart(cam) {
     voice.peer.on("open", () => { sendPresence(true); voiceSync(); if (IS_PROF) profVoicePresence(); });
     voice.peer.on("call", call => {
       if (!voice.on) { call.close(); return; }
+      if (!IS_PROF) { const o = Object.values(others).find(x => x.peer === call.peer); if (o && (o.world !== world || !(o.prof || vdist(o) <= VR + 2))) { call.close(); return; } }
       call.answer(voice.stream); hookCall(call, call.peer);
     });
     voice.peer.on("error", e => { if (String(e.type) === "unavailable-id") return; console.warn(e); });
@@ -848,10 +875,14 @@ function hookCall(call, pid) {
 function voiceRoomOf(o) { return o.world; }
 let profVoiceWorld = 0;
 function myVoiceRoom() { return IS_PROF ? profVoiceWorld : world; }
+const VR = 9; // radio de voz en casillas
+function vdist(o) { return Math.hypot(o.x - player.x, o.y - player.y); }
+function inEar(o) { if (IS_PROF || o.prof) return true; return vdist(o) <= (voice.calls[o.peer] ? VR + 1.5 : VR); }
 function voiceSync() {
   if (!voice.on || !voice.peer || !voice.peer.open) return;
   const pool = Object.values(IS_PROF ? roster : others).concat(profPeer ? [profPeer] : []);
-  const want = new Set(pool.filter(o => o.peer && o.media && now() - (o.seen || 0) < 15000 && voiceRoomOf(o) === myVoiceRoom()).map(o => o.peer));
+  const want = new Set(pool.filter(o => o.peer && o.media && now() - (o.seen || 0) < 15000 && voiceRoomOf(o) === myVoiceRoom() && inEar(o)).map(o => o.peer));
+  pool.forEach(o => { if (!o.peer) return; const v = document.querySelector(`#tiles [data-t="${CSS.escape(o.peer)}"] video`); if (v) v.volume = (IS_PROF || o.prof) ? 1 : Math.max(.15, Math.min(1, 1 - (vdist(o) - 2) / (VR - 1) * .85)); });
   // llamar solo si mi id es "mayor" para no duplicar
   want.forEach(pid => { if (!voice.calls[pid] && voice.peerId > pid) { const c = voice.peer.call(pid, voice.stream); if (c) hookCall(c, pid); } });
   Object.keys(voice.calls).forEach(pid => { if (!want.has(pid)) { try { voice.calls[pid].close(); } catch (e) {} removeTile(pid); delete voice.calls[pid]; } });
@@ -869,7 +900,8 @@ function removeTile(id) { const t = document.querySelector(`#tiles [data-t="${CS
 function updateVoiceUI() {
   const st = $("#vstate"); if (!st) return;
   const room = myVoiceRoom();
-  st.innerHTML = voice.on ? `En la llamada de <b>${esc(room ? WBYID[room].name : "Aula Nimo")}</b> ${voice.cam ? "con cámara" : "con micro"}` : `Habla con quien esté en <b>tu mismo mundo</b>. Al cambiar de mundo cambias de sala.`;
+  st.innerHTML = IS_PROF ? (voice.on ? `En la sala de <b>${esc(room ? WBYID[room].name : "Aula Nimo")}</b>` : `Únete a la sala de un mundo.`) : voice.on ? `🎧 <b>Voz por cercanía activada</b> ${voice.cam ? "(con cámara)" : ""}. Oyes a quien esté dentro de tu círculo azul (${VR} casillas). Si te alejas, deja de oírse. Al profe se le oye en todo el mundo.` : `Activa la voz y acércate a alguien para hablar: se oye dentro de un radio de ${VR} casillas.`;
+  const bv = $("#bVoice"); if (bv) { bv.textContent = voice.on ? "🎧 Voz: SÍ" : "🎧 Voz: NO"; bv.classList.toggle("ghost", !voice.on); }
   $("#vjoin").style.display = voice.on ? "none" : ""; $("#vjoincam").style.display = voice.on ? "none" : ""; $("#vleave").style.display = voice.on ? "" : "none";
   $("#vmute").style.display = voice.on ? "" : "none";
 }
@@ -877,7 +909,7 @@ $("#vjoin").onclick = () => voiceStart(false);
 $("#vjoincam").onclick = () => voiceStart(true);
 $("#vleave").onclick = () => voiceStop();
 $("#vmute").onclick = () => { if (!voice.stream) return; const a = voice.stream.getAudioTracks()[0]; a.enabled = !a.enabled; $("#vmute").textContent = a.enabled ? "🎙️ Silenciar" : "🔇 Activar micro"; };
-setInterval(() => voiceSync(), 3000);
+setInterval(() => voiceSync(), 1000);
 
 // ---------- Inscripción ----------
 function showLogin() {
@@ -885,7 +917,7 @@ function showLogin() {
   const prev = load();
   $("#lgroup").innerHTML = GROUPS.map(g => `<option value="${esc(g)}">Grupo ${esc(g)}</option>`).join("") + `<option value="otro">Otro</option>`;
   const st = { tone: prev ? prev.tone : 0, hair: prev ? prev.hair : 0 };
-  if (localStorage.getItem("nimolearn_key") === "ok") $("#lkey").closest(".lcol").querySelectorAll("#lkey").forEach(e => { e.previousElementSibling.style.display = "none"; e.style.display = "none"; });
+  if (PLAYPROF || localStorage.getItem("nimolearn_key") === "ok") $("#lkey").closest(".lcol").querySelectorAll("#lkey").forEach(e => { e.previousElementSibling.style.display = "none"; e.style.display = "none"; });
   if (prev) { $("#lname").value = prev.name; $("#lgroup").value = prev.group; $("#lcont").textContent = "¡Continuar aventura! ▶"; }
   const pv = $("#lprev"), pk = pv.getContext("2d"); pk.imageSmoothingEnabled = false;
   let f = 0;
@@ -900,11 +932,12 @@ function showLogin() {
   $("#lform").onsubmit = e => {
     e.preventDefault();
     const name = $("#lname").value.trim().replace(/\s+/g, " ").slice(0, 24); if (name.length < 2) { $("#lname").focus(); return; }
-    if (localStorage.getItem("nimolearn_key") !== "ok") { if ($("#lkey").value.trim() !== ACCESS_KEY) { toast("🔒 Clave de acceso incorrecta"); sfx.bad(); $("#lkey").focus(); return; } localStorage.setItem("nimolearn_key", "ok"); }
+    if (!PLAYPROF && localStorage.getItem("nimolearn_key") !== "ok") { if ($("#lkey").value.trim() !== ACCESS_KEY) { toast("🔒 Clave de acceso incorrecta"); sfx.bad(); $("#lkey").focus(); return; } localStorage.setItem("nimolearn_key", "ok"); }
     clearInterval(iv);
     me = Object.assign({ id: myId, coins: 0, done: {}, owned: ["aprendiz"], skin: "aprendiz", world: 0, texts: {}, lives: 3, boss: {} }, prev || {}, { name, group: $("#lgroup").value, tone: st.tone, hair: st.hair });
     if (imported) Object.assign(me, imported, { name, group: $("#lgroup").value });
     if (me.lives == null) me.lives = 3; me.boss = me.boss || {};
+    if (PLAYPROF) { me.allOpen = true; me.owned = SKINS.map(k => k.id); if (!prev) { me.skin = "leyenda"; me.coins = 999; } me.lives = 4; }
     save();
     $("#login").classList.add("hide");
     world = me.world || 0;
@@ -975,9 +1008,10 @@ function renderRoster() {
     const on = now() - o.seen < 15000, d = new Set(o.done || []);
     const per = ALL.map(w => { const n = w.challenges.filter(c => d.has(c.id)).length; return `<span class="mw ${n === w.challenges.length ? "full" : n ? "half" : ""}" title="${esc(w.name)}">${n}</span>`; }).join("");
     const nret = [...d].filter(x => !x.includes("q")).length;
-    return `<tr class="${on ? "" : "off"}"><td><b>${esc(o.name)}</b>${o.media ? " 🎙" : ""}</td><td>${esc(o.group)}</td><td>${on ? esc(o.world ? WBYID[o.world].name : "Aula") : "desconectado"}</td><td>${(o.cry || []).length}</td><td>${nret}/${tc}</td><td>${o.coins || 0}</td><td class="mws">${per}</td><td><button class="btn sm" data-gc="${esc(o.id)}">+🪙</button> <button class="btn sm ghost" data-see="${esc(o.id)}">Ver</button></td></tr>`;
+    return `<tr class="${on ? "" : "off"}"><td><b>${esc(o.name)}</b>${o.media ? " 🎙" : ""}</td><td>${esc(o.group)}</td><td>${on ? esc(o.world ? WBYID[o.world].name : "Aula") : "desconectado"}</td><td>${(o.cry || []).length}</td><td>${nret}/${tc}</td><td>${o.coins || 0}</td><td class="mws">${per}</td><td><button class="btn sm" data-gc="${esc(o.id)}">+🪙</button> <button class="btn sm ghost" data-see="${esc(o.id)}">Ver</button> <button class="btn sm" data-dm="${esc(o.id)}" data-dmn="${esc(o.name)}">💬</button></td></tr>`;
   }).join("");
   $("#proster").querySelectorAll("[data-gc]").forEach(b => b.onclick = () => { const n = +prompt("¿Cuántas monedas? (p. ej. por resolver dudas)", "20"); if (n > 0) { const why = prompt("Motivo (opcional)", "por ayudar") || ""; pub("prof", { cmd: "coins", to: b.dataset.gc, n, why }); toast("Monedas enviadas"); } });
+  $("#proster").querySelectorAll("[data-dm]").forEach(b => b.onclick = () => openDM(b.dataset.dm, b.dataset.dmn));
   $("#proster").querySelectorAll("[data-see]").forEach(b => b.onclick = () => { $("#pwho").value = roster[b.dataset.see].name; renderAnswers(); });
 }
 function profAns(d) { if (d.kind === "link") { (roster[d.id] = roster[d.id] || {}).links = ((roster[d.id] || {}).links || 0) + 1; } answers.push(d); if (answers.length > 3000) answers.shift(); localStorage.setItem(LS + "_prof_ans", JSON.stringify(answers)); renderAnswers(); }
@@ -994,9 +1028,10 @@ function exportCsv() {
   const csv = "﻿" + rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\n");
   const blob = new Blob([csv], { type: "text/csv" }); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `nimolearn-${SALA}-respuestas.csv`; a.click();
 }
+$("#pplay") && ($("#pplay").onclick = () => window.open(location.pathname + "?sala=" + encodeURIComponent(SALA) + "&jugarprofe", "_blank"));
 $("#pcopy") && ($("#pcopy").onclick = () => { $("#plink").select(); navigator.clipboard && navigator.clipboard.writeText($("#plink").value); toast("Enlace copiado"); });
 
-if (Q.has("debug")) window.__nl = { openChallenge, openBoss, bossFight, openShop, openMap, enterWorld: w => { world = w; }, me: () => me, setMe: o => Object.assign(me, o), openQuick, talkSkip };
+if (Q.has("debug")) window.__nl = { openChallenge, openBoss, bossFight, openShop, openMap, enterWorld: w => { world = w; }, others: () => others, me: () => me, setMe: o => Object.assign(me, o), openQuick, talkSkip };
 // ---------- Arranque ----------
 document.querySelectorAll(".sala").forEach(e => e.textContent = SALA);
 if (IS_PROF) { $("#login").classList.add("hide"); showProf(); } else showLogin();

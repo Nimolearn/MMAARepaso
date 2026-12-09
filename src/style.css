@@ -182,3 +182,8 @@ body.prof #rotate{display:none!important}
 .petbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fff4c9;border:3px solid var(--ink);padding:6px 8px;margin:8px 0}.petc{width:40px;height:40px;image-rendering:pixelated}.petbar .links{margin:0}
 .peek{box-shadow:0 0 0 3px #7fd0ff,0 0 14px #7fd0ff!important;animation:peek 1.2s ease-in-out infinite}@keyframes peek{50%{box-shadow:0 0 0 3px #bfe9ff,0 0 4px #7fd0ff}}
 .shh{font-family:'Press Start 2P';font-size:11px;margin:14px 0 6px}
+
+#dm{position:fixed;right:14px;bottom:14px;width:300px;max-width:90vw;background:#fffbea;border:4px solid var(--ink);box-shadow:6px 6px 0 rgba(0,0,0,.35);z-index:60;display:flex;flex-direction:column}
+#dm.hide{display:none}.dmh{display:flex;justify-content:space-between;align-items:center;background:#5b4a8b;color:#fff;padding:6px 8px;font-family:'Press Start 2P';font-size:10px}.dmh button{background:none;border:0;color:#fff;font-size:16px;cursor:pointer}
+#dmlog{height:200px;overflow:auto;padding:6px;display:flex;flex-direction:column;gap:4px}#dmlog .cm{background:#fff;border:2px solid #ddd;padding:4px 6px;font-size:13px}#dmlog .cm.mine{background:#e3f6ff;align-self:flex-end}#dmlog .cm b{margin-right:6px}
+#dmform{display:flex;gap:4px;padding:6px;border-top:2px solid var(--ink)}#dmform input{flex:1;min-width:0;padding:6px;border:2px solid var(--ink);font:inherit}
