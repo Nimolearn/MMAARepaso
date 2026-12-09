@@ -899,7 +899,9 @@ function onMsg(sub, d) {
     { const o0 = others[d.id]; if (o0 && d.t && o0.t && d.t < o0.t) return; // mensaje viejo que llega tarde por el otro servidor
       // el mismo jugador abierto en dos sitios: manda el que se ha movido por última vez (el otro suele estar olvidado y quieto)
       if (o0) { const tk = d.tab || "old", tb = o0.tabs || (o0.tabs = {}), pv = tb[tk], moved = !pv || pv.x !== d.x || pv.y !== d.y || pv.w !== d.world;
-        tb[tk] = { x: d.x, y: d.y, w: d.world, t: now() }; if (moved) o0.act = tk;
+        const fresh = k => tb[k] && now() - tb[k].t < 10000;
+        if (tk === "old" && Object.keys(tb).some(k => k !== "old" && fresh(k))) return; // versión antigua del juego abierta en otro sitio: se ignora
+        tb[tk] = { x: d.x, y: d.y, w: d.world, t: now() }; if (!o0.act || !fresh(o0.act) || (o0.act === "old" && tk !== "old") || (pv && moved)) o0.act = tk;
         if (o0.act && tk !== o0.act && tb[o0.act] && now() - tb[o0.act].t < 10000) return; } }
     const isNew = !others[d.id] || now() - (others[d.id].seen || 0) > 15000;
     if (isNew && !IS_PROF && me && d.name) { toast(`👋 <b>${esc(d.name)}</b> ha entrado en el juego`, 2500); if (overOn) setTimeout(renderOver, 50); }
