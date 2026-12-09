@@ -290,7 +290,7 @@ body.prof #rotate{display:none!important}
     <button class="btn sm" id="pplay">🎮 Jugar como profe</button><a class="btn sm" id="psheetopen" href="https://docs.google.com/spreadsheets/d/1EpUzR_nqWgNN6hj2w4qMmkMGMATtXUPwZ0-5qfvTRLU/edit" target="_blank" rel="noopener">📊 Abrir hoja de respuestas</a><button class="btn sm" id="padmin">⚙️ Admin: editar el juego</button><input id="plink" readonly><button class="btn sm" id="pcopy">Copiar enlace alumnado</button>
     <form id="pmsgf"><input id="pmsg" placeholder="Mensaje a todos (aparece en pantalla)"><button class="btn sm">📣 Enviar</button></form>
     <input id="psheet" placeholder="URL de la app de Google (hoja de respuestas)" style="width:330px"><button class="btn sm" id="psheetb">🔗 Conectar hoja</button>
-    <button class="btn sm" id="pgather">🏫 Todos al aula</button><button class="btn sm" id="popen">🔓 Abrir todos los mundos</button><button class="btn sm" id="plives">❤️ Curar a todos</button><button class="btn sm" id="pcoinsall">🪙 Monedas a todos</button>
+    <button class="btn sm" id="pgather">🏫 Todos al aula</button><button class="btn sm" id="popen">🔓 Abrir todos los mundos</button><button class="btn sm" id="pclose">🔒 Restablecer mundos</button><button class="btn sm" id="plives">❤️ Curar a todos</button><button class="btn sm" id="pcoinsall">🪙 Monedas a todos</button>
   </div>
   <div class="pgrid">
     <div class="pmap"><div id="pworlds" class="wbtns"></div><canvas id="pcv"></canvas>
@@ -1371,7 +1371,7 @@ if (Q.has("profe")) document.querySelectorAll("#game #chatlog, #game #tiles, #ga
 const SALA = (Q.get("sala") || "repaso-final").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30) || "repaso-final";
 const IS_PROF = Q.has("profe");
 const PLAYPROF = !IS_PROF && Q.has("jugarprofe");
-const BUILD = "NLB1796834063";
+const BUILD = "NLB1796834979";
 // Si hay una versión nueva publicada, avisar para recargar (evita versiones viejas en caché)
 setInterval(async () => { if (location.protocol !== "https:") return; try { const t = await fetch(location.pathname + "?nocache=" + Date.now(), { cache: "no-store" }).then(r => r.text()); const m = t.match(/NLB(\d{9,})/); if (m && "NLB" + m[1] !== BUILD && !document.querySelector("#upd")) { document.body.insertAdjacentHTML("beforeend", `<div id="upd" style="position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:70;background:#ffd84a;border:3px solid #22202b;padding:8px 12px;font-family:monospace;box-shadow:4px 4px 0 #22202b">✨ Hay una versión nueva del juego <button class="btn sm" onclick="location.reload()">Actualizar</button></div>`); } } catch (e) {} }, 60000);
 const PROF_PIN = "nimo2026";
@@ -2257,6 +2257,7 @@ function onMsg(sub, d) {
     if (d.cmd === "gather") { toast("👨‍🏫 ¡El profe os llama al Aula!", 5000); sfx.door(); if (world !== 0) { const f = world; world = 0; const [x, y] = doorSpawn(f); place(x, y, "down"); me.world = 0; save(); updateHud(); sendPresence(true); voiceWorldChanged(); } }
     if (d.cmd === "coins" && (d.to === myId || d.to === "all")) addCoins(d.n, `del profe${d.why ? ": " + d.why : ""}`);
     if (d.cmd === "hello") sendPresence(true);
+    if (d.cmd === "close") { if (!PLAYPROF) { me.allOpen = false; save(); toast("🔒 Los mundos vuelven a abrirse según tu progreso", 5000); if (overOn) renderOver(); } }
     if (d.cmd === "open") { me.allOpen = true; save(); toast("🔓 ¡El profe ha abierto todos los mundos!", 5000); sfx.crystal(); }
     if (d.cmd === "lives") { me.lives = maxLives(); save(); updateHud(); toast("❤️ ¡El profe os ha curado a todos!", 4000); }
   }
@@ -2441,6 +2442,7 @@ function showProf() {
   $("#pmsgf").onsubmit = e => { e.preventDefault(); const v = $("#pmsg").value.trim(); if (!v) return; pub("prof", { cmd: "msg", text: v }); $("#pmsg").value = ""; toast("Mensaje enviado a todos"); };
   $("#psheet").value = SHEET_URL;
   $("#psheetb").onclick = () => { const u = $("#psheet").value.trim(); if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/.test(u)) { toast("Pega la URL de la app web (https://script.google.com/macros/s/.../exec)"); return; } SHEET_URL = u; localStorage.setItem("nimolearn_sheet", u); if (mq && online) pubCfg(); toast("✔ Hoja conectada: el alumnado ya envía allí sus respuestas"); };
+  $("#pclose") && ($("#pclose").onclick = () => { if (confirm("¿Volver a cerrar los mundos? Cada estudiante conserva lo que haya desbloqueado por su cuenta.")) { pub("prof", { cmd: "close" }); toast("Mundos restablecidos"); } });
   $("#popen").onclick = () => { if (confirm("¿Abrir todos los mundos (y la Torre) a todo el alumnado?")) { pub("prof", { cmd: "open" }); toast("Mundos abiertos"); } };
   $("#plives").onclick = () => { pub("prof", { cmd: "lives" }); toast("Vidas restauradas"); };
   $("#pgather").onclick = () => { pub("prof", { cmd: "gather" }); toast("Llamada al aula enviada"); };

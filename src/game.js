@@ -891,6 +891,7 @@ function onMsg(sub, d) {
     if (d.cmd === "gather") { toast("👨‍🏫 ¡El profe os llama al Aula!", 5000); sfx.door(); if (world !== 0) { const f = world; world = 0; const [x, y] = doorSpawn(f); place(x, y, "down"); me.world = 0; save(); updateHud(); sendPresence(true); voiceWorldChanged(); } }
     if (d.cmd === "coins" && (d.to === myId || d.to === "all")) addCoins(d.n, `del profe${d.why ? ": " + d.why : ""}`);
     if (d.cmd === "hello") sendPresence(true);
+    if (d.cmd === "close") { if (!PLAYPROF) { me.allOpen = false; save(); toast("🔒 Los mundos vuelven a abrirse según tu progreso", 5000); if (overOn) renderOver(); } }
     if (d.cmd === "open") { me.allOpen = true; save(); toast("🔓 ¡El profe ha abierto todos los mundos!", 5000); sfx.crystal(); }
     if (d.cmd === "lives") { me.lives = maxLives(); save(); updateHud(); toast("❤️ ¡El profe os ha curado a todos!", 4000); }
   }
@@ -1075,6 +1076,7 @@ function showProf() {
   $("#pmsgf").onsubmit = e => { e.preventDefault(); const v = $("#pmsg").value.trim(); if (!v) return; pub("prof", { cmd: "msg", text: v }); $("#pmsg").value = ""; toast("Mensaje enviado a todos"); };
   $("#psheet").value = SHEET_URL;
   $("#psheetb").onclick = () => { const u = $("#psheet").value.trim(); if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/.test(u)) { toast("Pega la URL de la app web (https://script.google.com/macros/s/.../exec)"); return; } SHEET_URL = u; localStorage.setItem("nimolearn_sheet", u); if (mq && online) pubCfg(); toast("✔ Hoja conectada: el alumnado ya envía allí sus respuestas"); };
+  $("#pclose") && ($("#pclose").onclick = () => { if (confirm("¿Volver a cerrar los mundos? Cada estudiante conserva lo que haya desbloqueado por su cuenta.")) { pub("prof", { cmd: "close" }); toast("Mundos restablecidos"); } });
   $("#popen").onclick = () => { if (confirm("¿Abrir todos los mundos (y la Torre) a todo el alumnado?")) { pub("prof", { cmd: "open" }); toast("Mundos abiertos"); } };
   $("#plives").onclick = () => { pub("prof", { cmd: "lives" }); toast("Vidas restauradas"); };
   $("#pgather").onclick = () => { pub("prof", { cmd: "gather" }); toast("Llamada al aula enviada"); };
