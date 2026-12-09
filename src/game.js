@@ -856,6 +856,11 @@ setMuted(localStorage.getItem("nimolearn_mute") !== "0");
 // ---------- Red (MQTT) ----------
 let mq = null, online = false;
 const myId = IS_PROF ? "profe-" + uid() : PLAYPROF ? "profe-juega" : ((load() && load().id) || uid());
+const TAB = uid(); let dormant = false;
+// Solo UNA pestaña activa por jugador: si abres el juego otra vez, la vieja se duerme (si no, tu muñeco salta entre dos sitios)
+try { const tbc = new BroadcastChannel("nimolearn-tab-" + myId); const wake = () => { dormant = false; const z = document.getElementById("dormant"); if (z) z.remove(); tbc.postMessage({ tab: TAB }); sendPresence && setTimeout(() => sendPresence(true), 50); };
+  tbc.onmessage = e => { if (!e.data || e.data.tab === TAB || IS_PROF) return; dormant = true; if (typeof voiceStop === "function" && voice.on) voiceStop(); if (!document.getElementById("dormant")) { const z = document.createElement("div"); z.id = "dormant"; z.innerHTML = '<div><h2>💤 El juego está abierto en otra pestaña</h2><p>Para que tu personaje no salte de un sitio a otro, solo puede estar activo en una.</p><button class="btn">Jugar aquí</button></div>'; z.querySelector("button").onclick = wake; document.body.appendChild(z); } };
+  if (!IS_PROF) setTimeout(() => tbc.postMessage({ tab: TAB }), 300); } catch (e) {}
 const DMID = (IS_PROF || PLAYPROF) ? "profe" : myId;
 const MQS = [], seenM = new Set();
 function connect() {
@@ -876,9 +881,9 @@ function connect() {
 function setNet(on) { const e = $("#net"); if (e) { e.textContent = on ? "● en línea" : "○ conectando..."; e.className = on ? "on" : ""; } }
 function pub(sub, obj) { if (mq && online) mq.publish(BASE + "/" + sub, JSON.stringify(obj)); }
 let lastPres = 0, presTimer = null;
-function presenceObj() { return { id: myId, prof: PLAYPROF || undefined, name: (PLAYPROF ? "👨‍🏫 " : "") + me.name, group: me.group, world, x: player.x, y: player.y, dir: player.dir, skin: me.skin, tone: me.tone, hair: me.hair, pet: me.pet || null, coins: me.coins, done: Object.keys(me.done), cry: crystals(me), media: voice.on ? (voice.cam ? "v" : "a") : null, peer: voice.peerId || null, t: now() }; }
+function presenceObj() { return { id: myId, prof: PLAYPROF || undefined, name: (PLAYPROF ? "👨‍🏫 " : "") + me.name, group: me.group, world, x: player.x, y: player.y, dir: player.dir, skin: me.skin, tone: me.tone, hair: me.hair, pet: me.pet || null, coins: me.coins, done: Object.keys(me.done), cry: crystals(me), media: voice.on ? (voice.cam ? "v" : "a") : null, peer: voice.peerId || null, tab: TAB, t: now() }; }
 function sendPresence(force) {
-  if (!me || IS_PROF) return;
+  if (!me || IS_PROF || dormant) return;
   const n = now();
   if (!force && n - lastPres < 120) { clearTimeout(presTimer); presTimer = setTimeout(() => sendPresence(true), 130); return; }
   lastPres = n; pub("p/" + myId, presenceObj());
@@ -891,7 +896,8 @@ const chatLog = [];
 function onMsg(sub, d) {
   if (sub.startsWith("p/")) {
     if (d.id === myId) return;
-    if (others[d.id] && d.t && others[d.id].t && d.t < others[d.id].t) return; // mensaje viejo que llega tarde por el otro servidor
+    { const o0 = others[d.id]; if (o0 && d.t && o0.t && d.t < o0.t) return; // mensaje viejo que llega tarde por el otro servidor
+      if (o0 && d.tab && o0.tab && d.tab !== o0.tab && now() - (o0.seen || 0) < 6000) return; } // dos pestañas del mismo jugador: manda la más reciente
     const isNew = !others[d.id] || now() - (others[d.id].seen || 0) > 15000;
     if (isNew && !IS_PROF && me && d.name) { toast(`👋 <b>${esc(d.name)}</b> ha entrado en el juego`, 2500); if (overOn) setTimeout(renderOver, 50); }
     const o = others[d.id] || (others[d.id] = { rx: d.x * T, ry: d.y * T });
@@ -964,7 +970,7 @@ $("#bChat") && ($("#bChat").onclick = () => { document.body.classList.toggle("si
 // ---------- Voz y cámara (WebRTC con PeerJS) ----------
 const voice = { on: false, cam: false, stream: null, peer: null, peerId: null, calls: {} };
 // Solo UNA pestaña por ordenador con la voz: evita oírse a uno mismo / voz doble
-const TAB = uid(); let vbc = null; try { vbc = new BroadcastChannel("nimolearn-voz"); vbc.onmessage = e => { if (e.data && e.data.on && e.data.tab !== TAB && voice.on) { voiceStop(); toast("🎧 La voz se ha pasado a tu otra pestaña del juego (solo puede estar en una)", 5000); } }; } catch (e) {}
+let vbc = null; try { vbc = new BroadcastChannel("nimolearn-voz"); vbc.onmessage = e => { if (e.data && e.data.on && e.data.tab !== TAB && voice.on) { voiceStop(); toast("🎧 La voz se ha pasado a tu otra pestaña del juego (solo puede estar en una)", 5000); } }; } catch (e) {}
 async function voiceStart(cam) {
   if (vbc) vbc.postMessage({ on: true, tab: TAB });
   try {

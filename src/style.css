@@ -195,3 +195,4 @@ body.prof #rotate{display:none!important}
 #tiles{min-height:46px;align-content:start}
 #bVoice{width:240px;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:900px){#bVoice{width:150px}}
+#dormant{position:fixed;inset:0;z-index:9999;background:#000c;display:flex;align-items:center;justify-content:center;color:#fff;text-align:center}#dormant>div{background:var(--pur);border:4px solid var(--ink);padding:24px;max-width:420px}
