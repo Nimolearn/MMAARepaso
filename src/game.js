@@ -269,6 +269,7 @@ function render(t) {
   if (me.pet) { const pt = player.petPos || (player.petPos = { x: player.px, y: player.py }); const off = { up: [0, 10], down: [0, -10], left: [10, 0], right: [-10, 0] }[player.dir]; pt.x += (player.px + off[0] - pt.x) * .08; pt.y += (player.py + off[1] - pt.y) * .08; ents.push({ y: pt.y, f: () => drawPet(cx, pt.x + 2, pt.y + 4, me.pet, t) }); }
   ents.push({ y: player.py, f: () => { if (has("aura")) { cx.fillStyle = `rgba(255,216,74,${.25 + Math.sin(t / 200) * .15})`; cx.fillRect(player.px - 2, player.py - 4, 20, 22); } const [mx, my] = bodyOff(myId, me.mood, t); const ex = exprOf(myId, me.mood); drawChar(cx, player.px + mx, player.py + my, ex && !player.moving ? "down" : player.dir, player.moving ? Math.floor(t / 120) : 0, Object.assign({}, lookOf(me), { expr: ex })); moodBadge(cx, player.px, player.py, me.mood, t); emoFloat(cx, myId, player.px, player.py); nameTag(cx, player.px, player.py, me.name, "#9bf6ff"); } });
   ents.sort((a, b) => a.y - b.y).forEach(e => e.f());
+  drawFoes(cx, t);
   if (m.theme === THEMES.cave) { const g = cx.createRadialGradient(player.px + 8, player.py + 8, 20, player.px + 8, player.py + 8, 110); g.addColorStop(0, "rgba(10,6,20,0)"); g.addColorStop(1, "rgba(10,6,20,.72)"); cx.fillStyle = g; cx.fillRect(0, 0, MW * T, MH * T); }
 }
 
@@ -302,6 +303,7 @@ function loop(t) {
   if (me && !IS_PROF) {
     if (!player.moving && !modalOpen()) { const h = heldDir(); if (h) { player.path = []; tryMove(h); } else if (player.path.length) { const nxt = player.path.shift(); if (nxt === "talk") interact(); else tryMove(nxt); } }
     stepAnim(dt);
+    updateFoes(dt);
     render(t);
   }
   if (IS_PROF && profView) renderProf(t);
@@ -1233,6 +1235,55 @@ function exportCsv() {
 $("#pplay") && ($("#pplay").onclick = () => window.open(location.pathname + "?sala=" + encodeURIComponent(SALA) + "&jugarprofe", "_blank"));
 $("#pcopy") && ($("#pcopy").onclick = () => { $("#plink").select(); navigator.clipboard && navigator.clipboard.writeText($("#plink").value); toast("Enlace copiado"); });
 
+// ---------- Enemigos que aparecen de repente ----------
+const FOE_BY_THEME = { forest: ["bird", "boar"], village: ["thief", "bird"], library: ["ghost", "bat"], lake: ["bird", "boar"], cave: ["bat", "ghost"], island: ["bird", "crab"], observatory: ["bird", "bat"], castle: ["ghost", "thief"], tower: ["ghost", "bat"] };
+const FOE = {
+  ghost: { sp: 22, life: 1, txt: "👻 ¡Un fantasma te ha atravesado!" },
+  boar: { sp: 30, life: 1, txt: "🐗 ¡Un jabalí te ha embestido!" },
+  crab: { sp: 26, life: 1, txt: "🦀 ¡Un cangrejo te ha pellizcado!" },
+  bird: { sp: 42, coins: [2, 3], txt: "🐦 ¡Un pájaro te ha robado" },
+  bat: { sp: 40, coins: [2, 3], txt: "🦇 ¡Un murciélago te ha robado" },
+  thief: { sp: 34, coins: [3, 5], txt: "🦹 ¡Un ladrón te ha robado" }
+};
+let foes = [], foeNext = 6000, foeHurt = 0, foeWorld = -1;
+function updateFoes(dt) {
+  if (foeWorld !== world) { foes = []; foeWorld = world; foeNext = 5000; }
+  if (!world || IS_PROF || !me) return;
+  const busy = modalOpen() || overOn;
+  foeHurt = Math.max(0, foeHurt - dt);
+  if (!busy) foeNext -= dt;
+  if (foeNext <= 0 && foes.length < 2) {
+    foeNext = 6000 + Math.random() * 7000;
+    const m = getMap(world), kinds = FOE_BY_THEME[WBYID[world].theme] || ["bird"], kind = kinds[Math.floor(Math.random() * kinds.length)];
+    const cands = []; for (let y = 1; y < MH - 1; y++) for (let x = 1; x < MW - 1; x++) { const d = Math.abs(x - player.x) + Math.abs(y - player.y); if (d >= 3 && d <= 6 && !solid(m, x, y)) cands.push([x, y]); }
+    if (cands.length) { const [x, y] = cands[Math.floor(Math.random() * cands.length)]; foes.push({ kind, x: x * T, y: y * T, age: 0, life: 4200 + Math.random() * 1800, hit: false }); }
+  }
+  foes.forEach(f => {
+    f.age += dt; if (busy) return;
+    const dx = player.px - f.x, dy = player.py - f.y, d = Math.hypot(dx, dy) || 1, sp = FOE[f.kind].sp * dt / 1000;
+    if (f.age > 400 && f.age < f.life - 400) { f.x += dx / d * sp; f.y += dy / d * sp; f.dir = dx < 0 ? -1 : 1; }
+    if (!f.hit && f.age > 500 && f.age < f.life - 300 && d < 9 && foeHurt <= 0) { f.hit = true; foeHurt = 2500; f.life = Math.min(f.life, f.age + 500); hurtBy(f.kind); }
+  });
+  foes = foes.filter(f => f.age < f.life);
+}
+function hurtBy(kind) {
+  const F = FOE[kind]; sfx.bad();
+  if (F.life) { if (has("shield") && Math.random() < .5) return toast("🛡️ ¡Tu escudo te ha protegido!"); loseLife(); toast(`${F.txt} −1 ❤️`); }
+  else { const n = Math.min(me.coins, F.coins[0] + Math.floor(Math.random() * (F.coins[1] - F.coins[0] + 1))); me.coins -= n; save(); updateHud(); toast(n ? `${F.txt} ${n} 🪙!` : `${F.txt}... ¡pero no llevabas monedas!`); }
+}
+function drawFoes(c, t) {
+  foes.forEach(f => {
+    const a = Math.min(1, f.age / 400, (f.life - f.age) / 400); if (a <= 0) return;
+    c.save(); c.globalAlpha = a * (f.kind === "ghost" ? .75 : 1); const X = Math.round(f.x), Y = Math.round(f.y), O = "#1b1730", fl = Math.floor(t / 120) % 2, bob = Math.round(Math.sin(t / 200) * 2);
+    if (f.kind === "ghost") { R(c, O, X + 3, Y + 1 + bob, 10, 13); R(c, "#f4f2ff", X + 4, Y + 2 + bob, 8, 11); for (let k = 0; k < 4; k++) R(c, (k + fl) % 2 ? "#f4f2ff" : "rgba(0,0,0,0)", X + 4 + k * 2, Y + 13 + bob, 2, 1); R(c, O, X + 5, Y + 5 + bob, 2, 3); R(c, O, X + 9, Y + 5 + bob, 2, 3); R(c, O, X + 7, Y + 9 + bob, 2, 2); }
+    else if (f.kind === "bird" || f.kind === "bat") { const body = f.kind === "bird" ? "#e76f51" : "#3a2a4a", wing = f.kind === "bird" ? "#f4a261" : "#5a4570"; const wy = fl ? -3 : 2; R(c, O, X + 5, Y + 5 + bob, 7, 6); R(c, body, X + 6, Y + 6 + bob, 5, 4); R(c, O, X + 1, Y + 6 + wy + bob, 5, 3); R(c, wing, X + 2, Y + 7 + wy + bob, 3, 1); R(c, O, X + 11, Y + 6 + wy + bob, 5, 3); R(c, wing, X + 12, Y + 7 + wy + bob, 3, 1); R(c, "#fff", X + (f.dir < 0 ? 6 : 9), Y + 7 + bob, 1, 1); if (f.kind === "bird") R(c, "#ffd84a", X + (f.dir < 0 ? 4 : 12), Y + 8 + bob, 2, 1); else { R(c, "#ff4d4d", X + 7, Y + 7 + bob, 1, 1); R(c, "#ff4d4d", X + 9, Y + 7 + bob, 1, 1); } }
+    else if (f.kind === "boar") { R(c, O, X + 1, Y + 6, 14, 8); R(c, "#7a4a2a", X + 2, Y + 7, 12, 6); R(c, "#5a3418", X + 3, Y + 7, 10, 1); const hx = f.dir < 0 ? X + 1 : X + 12; R(c, "#f1c27d", hx, Y + 9, 3, 2); R(c, "#fff", f.dir < 0 ? X : X + 15, Y + 10, 1, 2); R(c, O, X + 3, Y + 13 + fl, 2, 2); R(c, O, X + 11, Y + 13 + (1 - fl), 2, 2); }
+    else if (f.kind === "crab") { R(c, O, X + 3, Y + 7, 10, 6); R(c, "#e63946", X + 4, Y + 8, 8, 4); R(c, O, X + 1, Y + 5 + fl, 3, 3); R(c, "#e63946", X + 1, Y + 5 + fl, 2, 2); R(c, O, X + 12, Y + 5 + (1 - fl), 3, 3); R(c, "#e63946", X + 13, Y + 5 + (1 - fl), 2, 2); R(c, "#fff", X + 6, Y + 6, 1, 2); R(c, "#fff", X + 9, Y + 6, 1, 2); }
+    else if (f.kind === "thief") { drawChar(c, X, Y, f.dir < 0 ? "left" : "right", Math.floor(t / 120), { tone: TONES[2], hair: "#222", shirt: "#2a2a3a", pants: "#1b1b28", hat: "bandana", hatc: "#2a2a3a" }); R(c, "#1b1730", X + 3, Y + 5, 10, 2); }
+    c.restore();
+  });
+  if (foeHurt > 0 && Math.floor(foeHurt / 120) % 2) { c.save(); c.globalAlpha = .45; R(c, "#ff4d4d", player.px + 2, player.py, 12, 15); c.restore(); }
+}
 // ---------- Obstáculos, cofres y trampas (opcionales) ----------
 const TOOLS = [
   { id: "baston", lvl: 1, ic: "🪵", name: "Bastón", price: 90, desc: "Rompe los arbustos de ramas secas." },
