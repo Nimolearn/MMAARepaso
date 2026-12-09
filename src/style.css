@@ -190,3 +190,7 @@ body.prof #rotate{display:none!important}
 
 .aopt{display:grid;grid-template-columns:110px 1fr;gap:4px;margin:4px 0;padding:6px;border:2px solid #ddd;background:#fff}.aopt input[data-of]{grid-column:2}
 #modal input#at,#modal textarea,#modal #anotice{width:100%;box-sizing:border-box;font:inherit;padding:6px;border:2px solid var(--ink)}.pb2{margin:10px 0}
+.tile.audio{aspect-ratio:auto;height:40px;grid-column:span 2}.tile.audio video{position:absolute;width:1px;height:1px;opacity:0}.tile.audio::after{font-size:18px;justify-content:flex-end;padding-right:8px}.tile.audio span{top:0;bottom:0;display:flex;align-items:center;background:none}
+.tile.far{opacity:.35}.tile.far::after{content:"🔇"}
+#tiles{min-height:46px;align-content:start}
+#bVoice{min-width:230px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

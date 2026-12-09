@@ -977,7 +977,7 @@ async function voiceStart(cam) {
     voice.peer.on("open", () => { sendPresence(true); voiceSync(); if (IS_PROF) profVoicePresence(); });
     voice.peer.on("call", call => {
       if (!voice.on) { call.close(); return; }
-      if (!IS_PROF) { const o = Object.values(others).find(x => x.peer === call.peer); if (o && (o.world !== world || !(o.prof || vdist(o) <= VR + 1))) { call.close(); return; } }
+      if (!IS_PROF) { const o = Object.values(others).find(x => x.peer === call.peer); if (o && (o.world !== world || !(o.prof || vdist(o) <= VX))) { call.close(); return; } }
       call.answer(voice.stream); hookCall(call, call.peer);
     });
     voice.peer.on("error", e => { if (String(e.type) === "unavailable-id") return; console.warn(e); });
@@ -998,19 +998,30 @@ function hookCall(call, pid) {
 function voiceRoomOf(o) { return o.world; }
 let profVoiceWorld = 0;
 function myVoiceRoom() { return IS_PROF ? profVoiceWorld : world; }
-const VR = 2; // radio de voz en casillas (2 alrededor)
+const VR = 2; // radio en el que se OYE (2 casillas alrededor)
+const VC = VR + 4, VX = VR + 7; // la llamada se abre antes (VC) y se cierra tarde (VX) para que no parpadee; el volumen se abre/cierra al instante según VR
 function vdist(o) { return Math.max(Math.abs(o.x - player.x), Math.abs(o.y - player.y)); }
-function inEar(o) { if (IS_PROF || o.prof) return true; return vdist(o) <= (voice.calls[o.peer] ? VR + 1 : VR); }
+function inEar(o) { if (IS_PROF || o.prof) return true; return vdist(o) <= (voice.calls[o.peer] ? VX : VC); }
+function audible(o) { if (IS_PROF || o.prof) return true; return vdist(o) <= VR; }
+const vmiss = {};
 function voiceSync() {
   if (!voice.on || !voice.peer || !voice.peer.open) return;
   const pool = Object.values(IS_PROF ? roster : others).concat(profPeer ? [profPeer] : []);
   const profPlaying = !IS_PROF && pool.some(o => o.id === "profe-juega" && o.media && now() - (o.seen || 0) < 15000);
-  const want = new Set(pool.filter(o => o.peer && o.media && !(profPlaying && o.id === "profe") && now() - (o.seen || 0) < 15000 && voiceRoomOf(o) === myVoiceRoom() && inEar(o)).map(o => o.peer));
-  pool.forEach(o => { if (!o.peer) return; const v = document.querySelector(`#tiles [data-t="${CSS.escape(o.peer)}"] video`); if (v) v.volume = 1; });
+  const ok = o => o.peer && o.media && !(profPlaying && o.id === "profe") && now() - (o.seen || 0) < 15000 && voiceRoomOf(o) === myVoiceRoom();
+  const want = new Set(pool.filter(o => ok(o) && inEar(o)).map(o => o.peer));
+  const hear = new Set(pool.filter(o => ok(o) && audible(o)).map(o => o.peer));
+  // volumen por cercanía: sin cortar la llamada (así no se encoge/estira la ventana ni tarda en volver)
+  Object.keys(voice.calls).forEach(pid => { const t = document.querySelector(`#tiles [data-t="${CSS.escape(pid)}"]`); if (!t) return; const v = t.querySelector("video"), on = hear.has(pid); if (v) { v.muted = !on; v.volume = 1; } t.classList.toggle("far", !on); });
   // llamar solo si mi id es "mayor" para no duplicar
-  want.forEach(pid => { if (!voice.calls[pid] && voice.peerId > pid) { const c = voice.peer.call(pid, voice.stream); if (c) hookCall(c, pid); } });
-  const bv = $("#bVoice"); if (bv && voice.on) { const names = Object.keys(voice.calls).map(pid => { const o = pool.find(x => x.peer === pid); return o ? o.name.split(" ")[0] : "?"; }); bv.textContent = names.length ? "🔊 Hablando con " + names.join(", ") : "🎧 Voz: SÍ (acércate a alguien)"; }
-  Object.keys(voice.calls).forEach(pid => { if (!want.has(pid)) { try { voice.calls[pid].close(); } catch (e) {} removeTile(pid); delete voice.calls[pid]; } });
+  want.forEach(pid => { vmiss[pid] = 0; if (!voice.calls[pid] && voice.peerId > pid) { const c = voice.peer.call(pid, voice.stream); if (c) hookCall(c, pid); } });
+  const bv = $("#bVoice"); if (bv && voice.on) { const names = [...hear].map(pid => { const o = pool.find(x => x.peer === pid); return o ? o.name.split(" ")[0] : "?"; }); bv.textContent = names.length ? "🔊 Hablando con " + names.join(", ") : "🎧 Voz: SÍ (acércate a alguien)"; }
+  Object.keys(voice.calls).forEach(pid => {
+    const c = voice.calls[pid], st = c.peerConnection && c.peerConnection.iceConnectionState;
+    const dead = st === "failed" || st === "closed";
+    if (!want.has(pid)) vmiss[pid] = (vmiss[pid] || 0) + 1;
+    if (dead || vmiss[pid] >= 4) { try { c.close(); } catch (e) {} removeTile(pid); delete voice.calls[pid]; delete vmiss[pid]; }
+  });
 }
 let profPeer = null; // presencia de voz del profe
 function voiceDrop(id) { const o = others[id] || roster[id]; if (o && o.peer && voice.calls[o.peer]) { voice.calls[o.peer].close(); } }
