@@ -1597,7 +1597,7 @@ if (Q.has("profe")) document.querySelectorAll("#game #chatlog, #game #tiles, #ga
 const SALA = (Q.get("sala") || "repaso-final").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30) || "repaso-final";
 const IS_PROF = Q.has("profe");
 const PLAYPROF = !IS_PROF && Q.has("jugarprofe");
-const BUILD = "NLB1796851561";
+const BUILD = "NLB1796851771";
 // Si hay una versión nueva publicada, avisar para recargar (evita versiones viejas en caché)
 setInterval(async () => { if (location.protocol !== "https:") return; try { const t = await fetch(location.pathname + "?nocache=" + Date.now(), { cache: "no-store" }).then(r => r.text()); const m = t.match(/NLB(\d{9,})/); if (m && "NLB" + m[1] !== BUILD && !document.querySelector("#upd")) { document.body.insertAdjacentHTML("beforeend", `<div id="upd" style="position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:70;background:#ffd84a;border:3px solid #22202b;padding:8px 12px;font-family:monospace;box-shadow:4px 4px 0 #22202b">✨ Hay una versión nueva del juego <button class="btn sm" onclick="location.reload()">Actualizar</button></div>`); } } catch (e) {} }, 60000);
 const PROF_PIN = "nimo2026";
@@ -1880,7 +1880,7 @@ function tryMove(dir) {
   const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[dir];
   const nx = player.x + d[0], ny = player.y + d[1], m = getMap(world);
   const portal = m.portals.find(p => p.x === nx && p.y === ny);
-  if (portal) { if (portal.to && !unlocked(portal.to)) { toast(portal.to === 9 ? "🔒 La Torre se abre con 4 💎 (o 30 retos hechos)" : `🔒 Supera 3 retos de <b>${esc(WBYID[portal.to - 1].name)}</b> para abrir esta puerta`); sfx.bad(); return; } enterWorld(portal.to); return; }
+  if (portal) { if (portal.to && !unlocked(portal.to)) { blockDir = dir; player.path = []; if (now() - (lockToastT[portal.to] || 0) < 4000) return; lockToastT[portal.to] = now(); toast(portal.to === 9 ? "🔒 La Torre se abre con 4 💎 (o 30 retos hechos)" : `🔒 Supera 3 retos de <b>${esc(WBYID[portal.to - 1].name)}</b> para abrir esta puerta`); sfx.bad(); return; } enterWorld(portal.to); return; }
   if (solid(m, nx, ny)) { sendPresence(); return; }
   player.x = nx; player.y = ny; player.moving = true; sendPresence(); me.px = nx; me.py = ny; saveSoon();
   if (world) checkTrap(nx, ny);
@@ -1977,7 +1977,7 @@ document.querySelectorAll("[data-pad]").forEach(b => {
   b.addEventListener("pointerdown", on); b.addEventListener("pointerup", off); b.addEventListener("pointerleave", off); b.addEventListener("pointercancel", off);
 });
 
-let blockDir = null; // al cruzar una puerta, la tecla que sigue pulsada no te devuelve por la otra puerta
+let blockDir = null; const lockToastT = {}; // al cruzar una puerta, la tecla que sigue pulsada no te devuelve por la otra puerta
 function enterWorld(to) {
   sfx.door(); blockDir = heldDir();
   const from = world;
@@ -2001,7 +2001,7 @@ function updateHud() {
   $("#hudLives").textContent = "❤️".repeat(Math.max(0, Math.min(me.lives, maxLives()))) + "🖤".repeat(Math.max(0, maxLives() - me.lives));
   $("#hudAbil").innerHTML = ABIL.filter(a => has(a.id)).map(a => `<span title="${esc(a.name + ": " + a.desc)}">${a.ic}</span>`).join("") || `<span title="Derrota a los guardianes para ganar habilidades" style="opacity:.5">🔒</span>`;
 }
-function toast(html, ms = 2600) { const d = document.createElement("div"); d.className = "toast"; d.innerHTML = html; $("#toasts").appendChild(d); setTimeout(() => d.classList.add("out"), ms); setTimeout(() => d.remove(), ms + 500); }
+function toast(html, ms = 2600) { if ([...$("#toasts").children].some(x => x._h === html && !x.classList.contains("out"))) return; const d = document.createElement("div"); d._h = html; d.className = "toast"; d.innerHTML = html; $("#toasts").appendChild(d); setTimeout(() => d.classList.add("out"), ms); setTimeout(() => d.remove(), ms + 500); }
 function addCoins(n, why, raw) { if (!raw && has("magnet")) n = Math.round(n * 1.5); me.coins += n; save(); updateHud(); sfx.coin(); toast(`🪙 +${n} ${esc(why || "")}`); sendPresence(true); }
 
 // ---------- Modal ----------
