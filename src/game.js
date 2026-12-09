@@ -115,7 +115,8 @@ function buildWorld(w) {
   for (let y = 11; y < 15; y++) for (let x = 8; x <= 12; x++) keep(x, y);
   for (let y = 1; y <= 3; y++) for (let x = 8; x <= 12; x++) keep(x, y);
   let tiles;
-  for (let dens = .2; dens >= 0; dens -= .04) {
+  const STRUCT = { library: 1, castle: 1, observatory: 1, tower: 1, village: 1 };
+  for (let dens = STRUCT[w.theme] ? .04 : (w.theme === "cave" ? .3 : .2); dens >= 0; dens -= .04) {
     tiles = [];
     for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
       let t = "g";
@@ -123,7 +124,7 @@ function buildWorld(w) {
       else if (!clear.has(x + "," + y)) { const r = hash(x, y, w.id * 13); if (r < dens) t = "ob"; else if (r > .86) t = "deco"; }
       tiles.push(t);
     }
-    if (w.theme === "lake" || w.theme === "island") for (let y = 9; y <= 12; y++) for (let x = 2; x <= 6; x++) if (!clear.has(x + "," + y) && !(x === 6 && y === 12)) tiles[y * MW + x] = "ob";
+    layoutWorld(w.theme, tiles, clear, w.id, npcs);
     tiles[14 * MW + 10] = "exit";
     // conectividad
     const blocked = new Set(npcs.map(n => n.x + "," + n.y));
@@ -134,10 +135,49 @@ function buildWorld(w) {
   }
   return { theme: th, tiles, npcs, portals: [{ x: 10, y: 14, to: 0 }], wid: w.id };
 }
+// Diseños propios de cada mundo para que no se parezcan
+function layoutWorld(theme, tiles, clear, wid, npcs) {
+  const set = (x, y, t, force) => { if (x <= 0 || y <= 0 || x >= MW - 1 || y >= MH - 1) return; if (!force && clear.has(x + "," + y) && (t === "ob" || t === "wat")) return; tiles[y * MW + x] = t; };
+  const pathV = (x, y0, y1, t) => { for (let y = Math.min(y0, y1); y <= Math.max(y0, y1); y++) set(x, y, t || "pth", true); };
+  const pathH = (y, x0, x1, t) => { for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) set(x, y, t || "pth", true); };
+  if (theme === "forest") { // camino serpenteante entre árboles
+    let x = 10; for (let y = 13; y >= 2; y--) { set(x, y, "pth", true); if (y % 3 === 0) { const nx = x + (hash(x, y, wid) < .5 ? -2 : 2); pathH(y, x, Math.max(3, Math.min(16, nx))); x = Math.max(3, Math.min(16, nx)); } }
+    for (let y = 1; y < MH - 1; y++) [1, MW - 2].forEach(xx => set(xx, y, "ob"));
+  } else if (theme === "village") { // calles en cruz y casas en manzanas
+    pathV(10, 1, 13); pathH(7, 1, 18);
+    [[3, 3], [6, 3], [14, 3], [17, 3], [3, 10], [6, 10], [14, 10], [17, 10], [3, 5], [16, 5], [4, 12], [15, 12]].forEach(([a, b]) => set(a, b, "ob"));
+  } else if (theme === "library") { // pasillos de estanterías
+    [4, 7, 10].forEach(y => { for (let x = 2; x <= 17; x++) if (x !== 9 && x !== 10 && x !== 11 && x !== 5 && x !== 14) set(x, y, "ob"); });
+    pathV(10, 2, 13, "crp");
+  } else if (theme === "lake") { // gran lago con puente de madera
+    for (let y = 3; y <= 10; y++) for (let x = 3; x <= 16; x++) { const dx = (x - 9.5) / 6.5, dy = (y - 6.5) / 3.6; if (dx * dx + dy * dy < 1) set(x, y, "wat"); }
+    pathV(10, 2, 13, "brg"); pathH(7, 3, 16, "brg");
+  } else if (theme === "cave") { // paredes de roca gruesas y cristales
+    for (let y = 1; y < MH - 1; y++) { set(1, y, "ob"); set(18, y, "ob"); if (y % 4 === 0) { set(2, y, "ob"); set(17, y, "ob"); } }
+    pathV(10, 2, 13, "pth");
+  } else if (theme === "island") { // isla rodeada de mar
+    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { const dx = (x - 9.5) / 9.2, dy = (y - 7) / 6.6; if (dx * dx + dy * dy > 1 && !(x === 10 && y >= 12)) set(x, y, "wat", !clear.has(x + "," + y)); }
+    pathV(10, 2, 13, "pth");
+  } else if (theme === "observatory") { // consolas en anillo y telescopio
+    for (let a = 0; a < 16; a++) { const ang = a / 16 * Math.PI * 2, x = Math.round(10 + Math.cos(ang) * 6), y = Math.round(7 + Math.sin(ang) * 4); if (a % 4 !== 1) set(x, y, "ob"); }
+    pathV(10, 2, 13, "crp");
+  } else if (theme === "castle") { // gran salón: columnas y alfombra roja
+    for (let y = 3; y <= 11; y += 2) { set(5, y, "ob"); set(14, y, "ob"); }
+    pathV(10, 2, 13, "crp"); pathV(9, 2, 13, "crp");
+  } else if (theme === "tower") { // círculo de antorchas y runas
+    for (let a = 0; a < 12; a++) { const ang = a / 12 * Math.PI * 2, x = Math.round(10 + Math.cos(ang) * 7), y = Math.round(7 + Math.sin(ang) * 5); if (a % 3) set(x, y, "ob"); }
+    pathV(10, 2, 13, "crp");
+  }
+  // garantizar acceso: columna central y un pasillo desde cada personaje
+  const walk = theme === "lake" ? "brg" : (theme === "library" || theme === "observatory" || theme === "castle" || theme === "tower") ? "g" : "pth";
+  const isW = (x, y) => { const t = tiles[y * MW + x]; return t !== "ob" && t !== "wat"; };
+  for (let y = 2; y <= 13; y++) if (!isW(10, y)) set(10, y, walk, true);
+  (npcs || []).forEach(n => { if (n.kind === "boss") return; const y = n.y + 1 < MH - 1 ? n.y + 1 : n.y - 1; const a = Math.min(n.x, 10), b = Math.max(n.x, 10); for (let x = a; x <= b; x++) if (!isW(x, y)) set(x, y, walk, true); });
+}
 function solid(m, x, y) {
   if (x < 0 || y < 0 || x >= MW || y >= MH) return true;
   const t = m.tiles[y * MW + x];
-  if (t === "ob" || t === "wall" || t === "board" || t === "desk" || t === "plant") return true;
+  if (t === "ob" || t === "wat" || t === "wall" || t === "board" || t === "desk" || t === "plant") return true;
   return m.npcs.some(n => n.x === x && n.y === y);
 }
 
@@ -153,6 +193,10 @@ function drawMap(c, m, t) {
     const tt = m.tiles[y * MW + x];
     if (m.wid === 0) { drawHubTile(c, tt, x, y, t); continue; }
     drawGround(c, th, x, y);
+    if (tt === "pth") { R(c, th.pth || "#d8c08a", x * T, y * T, T, T); R(c, "rgba(0,0,0,.08)", x * T + (x * 7 % 11), y * T + (y * 5 % 13), 2, 2); }
+    if (tt === "crp") { R(c, th.crp || "#b23a48", x * T, y * T, T, T); R(c, "#ffd84a", x * T, y * T, 1, T); R(c, "#ffd84a", x * T + 15, y * T, 1, T); }
+    if (tt === "brg") { R(c, "#9a6a3a", x * T, y * T, T, T); for (let k = 0; k < 4; k++) R(c, "#7a5028", x * T, y * T + k * 4 + 3, T, 1); }
+    if (tt === "wat") drawObstacle(c, THEMES.lake, x, y, t);
     if (tt === "deco") drawDeco(c, th, x, y, t);
     if (tt === "ob") drawObstacle(c, th, x, y, t);
     if (tt === "exit") { R(c, "#1b1730", x * T, y * T, T, T); R(c, "#ffd84a", x * T + 3, y * T + 2, 10, 2); c.fillStyle = "rgba(255,216,74," + (.4 + Math.sin(t / 200) * .3) + ")"; c.fillRect(x * T + 2, y * T + 4, 12, 12); }
@@ -212,6 +256,7 @@ function render(t) {
   if (me.pet) { const pt = player.petPos || (player.petPos = { x: player.px, y: player.py }); const off = { up: [0, 10], down: [0, -10], left: [10, 0], right: [-10, 0] }[player.dir]; pt.x += (player.px + off[0] - pt.x) * .08; pt.y += (player.py + off[1] - pt.y) * .08; ents.push({ y: pt.y, f: () => drawPet(cx, pt.x + 2, pt.y + 4, me.pet, t) }); }
   ents.push({ y: player.py, f: () => { if (has("aura")) { cx.fillStyle = `rgba(255,216,74,${.25 + Math.sin(t / 200) * .15})`; cx.fillRect(player.px - 2, player.py - 4, 20, 22); } drawChar(cx, player.px, player.py, player.dir, player.moving ? Math.floor(t / 120) : 0, lookOf(me)); nameTag(cx, player.px, player.py, me.name, "#9bf6ff"); } });
   ents.sort((a, b) => a.y - b.y).forEach(e => e.f());
+  if (m.theme === THEMES.cave) { const g = cx.createRadialGradient(player.px + 8, player.py + 8, 20, player.px + 8, player.py + 8, 110); g.addColorStop(0, "rgba(10,6,20,0)"); g.addColorStop(1, "rgba(10,6,20,.72)"); cx.fillStyle = g; cx.fillRect(0, 0, MW * T, MH * T); }
 }
 
 // ---------- Movimiento ----------
@@ -678,6 +723,50 @@ $("#dmform").onsubmit = e => { e.preventDefault(); e.stopPropagation(); const v 
 $("#dmin").addEventListener("keydown", e => e.stopPropagation());
 $("#bVoice") && ($("#bVoice").onclick = () => { if (voice.on) voiceStop(); else voiceStart(false); });
 
+// ---------- Admin: el profe edita el juego sin tocar código ----------
+let CFG = { edits: {}, quick: {}, settings: {} };
+try { if (IS_PROF) CFG = Object.assign(CFG, JSON.parse(localStorage.getItem("nimolearn_cfg_" + SALA) || "{}")); } catch (e) {}
+const ORIG = {}; ALL.forEach(w => w.challenges.forEach(c => ORIG[c.id] = JSON.parse(JSON.stringify(c))));
+function chById(id) { for (const w of ALL) { const c = w.challenges.find(x => x.id === id); if (c) return c; } return null; }
+function applyCfg(d) {
+  if (!d) return;
+  if (d.edits) Object.entries(d.edits).forEach(([id, e]) => { const c = chById(id); if (c && ORIG[id]) { Object.keys(c).forEach(k => delete c[k]); Object.assign(c, JSON.parse(JSON.stringify(ORIG[id])), e); } });
+  if (d.quick) Object.entries(d.quick).forEach(([k, q]) => { const [w, i] = k.split(":"); if (QUICK[w] && QUICK[w][i]) Object.assign(QUICK[w][i], q); });
+  if (d.settings && d.settings.notice && !IS_PROF && d.settings.notice !== localStorage.getItem("nimolearn_notice_" + SALA)) { localStorage.setItem("nimolearn_notice_" + SALA, d.settings.notice); setTimeout(() => toast("📌 " + esc(d.settings.notice), 8000), 1500); }
+}
+function pubCfg() { localStorage.setItem("nimolearn_cfg_" + SALA, JSON.stringify(CFG)); if (mq && online) mq.publish(`nimolearn/v1/cfg-${SALA}`, JSON.stringify(Object.assign({ sheet: SHEET_URL }, CFG)), { retain: true, qos: 1 }); }
+function openAdmin(sel) {
+  const wid = sel ? +sel.split("|")[0] : 1, w = WBYID[wid];
+  const chId = sel && sel.split("|")[1] || w.challenges[0].id, c = chById(chId);
+  const opts = c.options ? c.options.map((o, i) => `<div class="aopt"><label><input type="radio" name="aok" value="${i}" ${o.ok ? "checked" : ""}> correcta</label><textarea data-ot="${i}" rows="2">${esc(o.t)}</textarea><input data-of="${i}" value="${esc(o.fb || "")}" placeholder="Feedback de esta opción"></div>`).join("") : "";
+  openModal(`<div class="chead"><span class="tag">Admin</span><h2>⚙️ Editar el juego</h2></div>
+  <p class="mini">Los cambios se guardan y llegan al momento a todo el alumnado conectado (y a quien entre después). No hace falta tocar código.</p>
+  <div class="pf"><select id="aw">${ALL.map(x => `<option value="${x.id}" ${x.id === wid ? "selected" : ""}>${x.id}. ${esc(x.name)}</option>`).join("")}</select>
+  <select id="ac">${w.challenges.map(x => `<option value="${x.id}" ${x.id === chId ? "selected" : ""}>${esc(x.title)} (${x.type})${CFG.edits[x.id] ? " ✏️" : ""}</option>`).join("")}</select></div>
+  <label class="lab">Título</label><input id="at" value="${esc(c.title)}">
+  <label class="lab">Lo que dice el personaje / enunciado</label><textarea id="ax" rows="4">${esc(c.text || "")}</textarea>
+  ${c.prompt != null ? `<label class="lab">Pregunta abierta</label><textarea id="ap" rows="2">${esc(c.prompt)}</textarea>` : ""}
+  ${c.question != null ? `<label class="lab">Pregunta</label><textarea id="aq" rows="2">${esc(c.question)}</textarea>` : ""}
+  ${opts ? `<label class="lab">Opciones (marca la correcta)</label>${opts}` : ""}
+  ${c.modelo != null ? `<label class="lab">Respuesta modelo que se muestra al enviar</label><textarea id="am" rows="3">${esc(c.modelo)}</textarea>` : ""}
+  ${c.fb != null ? `<label class="lab">Feedback / explicación final</label><textarea id="af" rows="2">${esc(c.fb)}</textarea>` : ""}
+  ${!opts && c.prompt == null && c.modelo == null ? `<p class="mini">Este tipo de reto (${c.type}) tiene una estructura especial: aquí puedes cambiar el título, el texto y el feedback.</p>` : ""}
+  <div class="pb2"><button class="btn" id="asave">💾 Guardar y publicar</button> <button class="btn ghost" id="areset">↩️ Volver al original</button></div>
+  <hr><h3>📌 Aviso fijo para todo el alumnado</h3><p class="mini">Aparece a cada estudiante al entrar (una vez).</p><input id="anotice" value="${esc(CFG.settings.notice || "")}" placeholder="Ej.: A las 18:30 nos vemos todos en el Aula para el jefe final"><button class="btn sm" id="anoticeb">Publicar aviso</button>`, "wide");
+  $("#aw").onchange = () => openAdmin($("#aw").value + "|");
+  $("#ac").onchange = () => openAdmin(wid + "|" + $("#ac").value);
+  $("#asave").onclick = () => {
+    const e = { title: $("#at").value.trim(), text: $("#ax").value.trim() };
+    if ($("#ap")) e.prompt = $("#ap").value.trim(); if ($("#aq")) e.question = $("#aq").value.trim(); if ($("#am")) e.modelo = $("#am").value.trim(); if ($("#af")) e.fb = $("#af").value.trim();
+    if (c.options) { const k = +((mbody.querySelector('input[name="aok"]:checked') || {}).value || 0); e.options = c.options.map((o, i) => ({ t: mbody.querySelector(`[data-ot="${i}"]`).value.trim(), ok: i === k, fb: mbody.querySelector(`[data-of="${i}"]`).value.trim() })); }
+    CFG.edits[chId] = e; applyCfg({ edits: { [chId]: e } }); pubCfg(); toast("✔ Reto actualizado para todo el alumnado"); openAdmin(wid + "|" + chId);
+  };
+  $("#areset").onclick = () => { delete CFG.edits[chId]; const c2 = chById(chId); Object.keys(c2).forEach(k => delete c2[k]); Object.assign(c2, JSON.parse(JSON.stringify(ORIG[chId]))); pubCfg(); toast("Reto restaurado (el alumnado lo verá al recargar)"); openAdmin(wid + "|" + chId); };
+  $("#anoticeb").onclick = () => { CFG.settings.notice = $("#anotice").value.trim(); pubCfg(); toast("📌 Aviso publicado"); };
+}
+$("#padmin") && ($("#padmin").onclick = () => openAdmin());
+if (IS_PROF) applyCfg(CFG);
+
 // ---------- Muro de respuestas ----------
 async function openWall(filterCh) {
   openModal(`<div class="chead"><span class="tag">Muro de respuestas</span><h2>📜 Lo que ha respondido la clase</h2></div><div class="pf"><select id="wsel"><option value="">Todos los mundos</option>${ALL.map(w => `<option value="${w.id}">${w.id}. ${esc(w.name)}</option>`).join("")}</select><input id="wq" placeholder="Buscar reto o nombre" value="${esc(filterCh || "")}"></div><div id="wlist"><p class="mini">Cargando...</p></div>`, "wide");
@@ -785,7 +874,7 @@ function onMsg(sub, d) {
   else if (sub === "chat") { chatLog.push(d); if (chatLog.length > 300) chatLog.shift(); renderChat(); if (IS_PROF) profChat(d); else if (d.id !== myId && !sideOpen("chat")) { $("#bChat").classList.add("ping"); } }
   else if (sub === "dm") { if (d.to === DMID && d.from !== DMID) gotDM(d); }
   else if (sub === "ans") { if (IS_PROF) profAns(d); else if (d.kind !== "link" && d.id !== myId) { wallLive.push(d); if (wallLive.length > 500) wallLive.shift(); } }
-  else if (sub === "cfg") { if (d.sheet && d.sheet !== SHEET_URL) { SHEET_URL = d.sheet; localStorage.setItem("nimolearn_sheet", SHEET_URL); } }
+  else if (sub === "cfg") { if (d.sheet && d.sheet !== SHEET_URL) { SHEET_URL = d.sheet; localStorage.setItem("nimolearn_sheet", SHEET_URL); } applyCfg(d); }
   else if (sub === "kudos") { if (d.to === myId && !IS_PROF) { addCoins(COIN.kudos, `🙌 de ${d.fromName}`); } chatSys(`🙌 ${d.fromName} da las gracias a ${d.toName}`, true); }
   else if (sub === "prof") {
     if (IS_PROF) return;
@@ -971,7 +1060,7 @@ function showProf() {
   $("#pfilter").onchange = renderAnswers; $("#ponlyopen").onchange = renderAnswers;
   $("#pmsgf").onsubmit = e => { e.preventDefault(); const v = $("#pmsg").value.trim(); if (!v) return; pub("prof", { cmd: "msg", text: v }); $("#pmsg").value = ""; toast("Mensaje enviado a todos"); };
   $("#psheet").value = SHEET_URL;
-  $("#psheetb").onclick = () => { const u = $("#psheet").value.trim(); if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/.test(u)) { toast("Pega la URL de la app web (https://script.google.com/macros/s/.../exec)"); return; } SHEET_URL = u; localStorage.setItem("nimolearn_sheet", u); if (mq && online) mq.publish(`nimolearn/v1/cfg-${SALA}`, JSON.stringify({ sheet: u }), { retain: true }); toast("✔ Hoja conectada: el alumnado ya envía allí sus respuestas"); };
+  $("#psheetb").onclick = () => { const u = $("#psheet").value.trim(); if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/.test(u)) { toast("Pega la URL de la app web (https://script.google.com/macros/s/.../exec)"); return; } SHEET_URL = u; localStorage.setItem("nimolearn_sheet", u); if (mq && online) pubCfg(); toast("✔ Hoja conectada: el alumnado ya envía allí sus respuestas"); };
   $("#popen").onclick = () => { if (confirm("¿Abrir todos los mundos (y la Torre) a todo el alumnado?")) { pub("prof", { cmd: "open" }); toast("Mundos abiertos"); } };
   $("#plives").onclick = () => { pub("prof", { cmd: "lives" }); toast("Vidas restauradas"); };
   $("#pgather").onclick = () => { pub("prof", { cmd: "gather" }); toast("Llamada al aula enviada"); };

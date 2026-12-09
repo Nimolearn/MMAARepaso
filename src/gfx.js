@@ -4,15 +4,15 @@ const OUT = "#1b1730";
 
 const THEMES = {
   hub:        { g1: "#e9cf9c", g2: "#dfc08a", ob: "wall",   name: "Aula Nimo" },
-  forest:     { g1: "#8fd16a", g2: "#7fc25c", ob: "tree",   deco: "flower", d1: "#ffffff", d2: "#ffd84a" },
-  village:    { g1: "#a6d86f", g2: "#98ca62", ob: "house",  deco: "path" },
-  library:    { g1: "#c8955f", g2: "#bb8853", ob: "shelf",  deco: "rug" },
+  forest:     { pth: "#c9a86a", g1: "#8fd16a", g2: "#7fc25c", ob: "tree",   deco: "flower", d1: "#ffffff", d2: "#ffd84a" },
+  village:    { pth: "#cfc4b0", g1: "#a6d86f", g2: "#98ca62", ob: "house",  deco: "path" },
+  library:    { crp: "#8e2f3f", g1: "#c8955f", g2: "#bb8853", ob: "shelf",  deco: "rug" },
   lake:       { g1: "#9fdc85", g2: "#90cf77", ob: "water",  deco: "reed" },
-  cave:       { g1: "#77727f", g2: "#6c6775", ob: "rock",   deco: "gem" },
-  island:     { g1: "#f2dc9b", g2: "#ead08a", ob: "palm",   deco: "shell" },
-  observatory:{ g1: "#2f3566", g2: "#2a2f5c", ob: "console",deco: "star" },
-  castle:     { g1: "#c2bbaf", g2: "#b5ad9f", ob: "pillar", deco: "carpet" },
-  tower:      { g1: "#5d4d90", g2: "#544584", ob: "torch",  deco: "rune" }
+  cave:       { pth: "#5a5562", g1: "#77727f", g2: "#6c6775", ob: "rock",   deco: "gem" },
+  island:     { pth: "#e6c77e", g1: "#f2dc9b", g2: "#ead08a", ob: "palm",   deco: "shell" },
+  observatory:{ crp: "#3e4a8a", g1: "#2f3566", g2: "#2a2f5c", ob: "console",deco: "star" },
+  castle:     { crp: "#b23a48", g1: "#c2bbaf", g2: "#b5ad9f", ob: "pillar", deco: "carpet" },
+  tower:      { crp: "#7b5cc4", g1: "#5d4d90", g2: "#544584", ob: "torch",  deco: "rune" }
 };
 
 function hash(x, y, s = 7) { let h = (x * 374761393 + y * 668265263 + s * 1442695041) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; }
