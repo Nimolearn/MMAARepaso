@@ -1838,10 +1838,11 @@ function openChallenge(ch) {
     $("#send").onclick = () => {
       const v = $("#ans").value.trim(); if (v.length < 15) { $("#fbz").innerHTML = fbBox(false, "Escribe un poco más (mínimo una frase completa)."); return; }
       me.texts = me.texts || {}; me.texts[ch.id] = v; save();
+      if (!done) finish(ch, true, 1, v, ch.type === "recurso" ? COIN.resource : COIN.open); else sendAnswer(ch, true, 1, v);
       $("#send").remove(); $("#ans").disabled = true;
       $("#fbz").innerHTML = `<div class="fb info">📬 ¡Enviado al profe! Compara con este ejemplo:<br><i>${esc(ch.modelo)}</i></div>` +
         (ch.checklist ? `<div class="self"><b>Autoevalúate (como en el Tema 4):</b>${ch.checklist.map((c, i) => `<label><input type="checkbox"> ${esc(c)}</label>`).join("")}</div>` : "") + `<button class="btn" id="cont">Hecho ▶</button>`;
-      $("#cont").onclick = () => { const marks = [...mbody.querySelectorAll(".self input")].map(x => x.checked); if (!done) finish(ch, true, 1, v + (marks.length ? `  [autoevaluación: ${marks.filter(Boolean).length}/${marks.length}]` : ""), ch.type === "recurso" ? COIN.resource : COIN.open); closeModal(); };
+      $("#cont").onclick = () => closeModal();
     };
   } else if (ch.type === "caso") {
     const ci = Math.floor(Math.random() * EXAM_CASES.length);
@@ -1855,9 +1856,11 @@ function openChallenge(ch) {
       const a = $("#ca").value.trim(), b = $("#cb").value.trim(), c = $("#cc").value.trim();
       if (a.length + b.length + c.length < 60) { $("#fbz").innerHTML = fbBox(false, "Rellena los tres apartados, aunque sea con frases cortas."); return; }
       const crit = ["a) Explico los conceptos Y los relaciono con el caso", "a) Justifico por qué lo que se hace ahora no basta", "b) Contextualizo (etapa, curso, alumnado)", "b) Criterios con indicadores observables", "b) Instrumentos coherentes con los criterios", "b) Autoevaluación o coevaluación", "b) Feedback y decisión docente con evidencias", "c) Identifico riesgos o dificultades", "c) Propongo medidas justificadas", "Hay coherencia entre a), b) y c)"];
+      const txt = `CASO: ${EXAM_CASES[ci]}\n a) ${a}\n b) ${b}\n c) ${c}`;
+      if (!done) finish(ch, true, 1, txt, 60); else sendAnswer(ch, true, 1, txt);
       $("#send").remove();
       $("#fbz").innerHTML = `<div class="fb info">📬 Enviado. Ahora corrígete con los criterios del examen (marca lo que SÍ tienes):</div><div class="self">${crit.map(x => `<label><input type="checkbox"> ${esc(x)}</label>`).join("")}</div><p class="mini">Recuerda: si la respuesta no se relaciona con el caso o no hay coherencia entre apartados, máximo 0,5 puntos.</p><button class="btn" id="cont">Terminar ▶</button>`;
-      $("#cont").onclick = () => { const k = [...mbody.querySelectorAll(".self input")].filter(x => x.checked).length; if (!done) finish(ch, true, 1, `CASO: ${EXAM_CASES[ci]}\n a) ${a}\n b) ${b}\n c) ${c}\n [autoevaluación ${k}/10]`, 60); else sendAnswer(ch, true, 1, `CASO (repaso): ${EXAM_CASES[ci]}\n a) ${a}\n b) ${b}\n c) ${c}`); closeModal(); toast(`Te has puesto ${k}/10 criterios. ${k >= 8 ? "¡Muy bien!" : "Revisa lo que no marcaste."}`, 4000); };
+      $("#cont").onclick = () => { const k = [...mbody.querySelectorAll(".self input")].filter(x => x.checked).length; closeModal(); toast(`Te has puesto ${k}/10 criterios. ${k >= 8 ? "¡Muy bien!" : "Revisa lo que no marcaste."}`, 4000); };
     };
   }
   mbody.querySelectorAll("[data-li]").forEach(a => a.addEventListener("click", () => sendAnswer(ch, null, 0, "Abrió recurso: " + a.textContent, "link")));
@@ -2155,7 +2158,7 @@ function sendAnswer(ch, ok, tries, text, kind) {
   const d = { id: myId, name: me.name, group: me.group, world, ch: ch.id, title: ch.title, ok, tries, text: (text || "").slice(0, 3000), kind: kind || "ans", t: now() };
   pub("ans", d);
   if (d.kind !== "link") wallLive.push(d);
-  if (SHEET_URL && /^https:\/\/script\.google(usercontent)?\.com\//.test(SHEET_URL) && d.kind !== "link") { try { fetch(SHEET_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(Object.assign({}, d, { worldName: world ? WBYID[world].name : "Aula", sala: SALA })) }); } catch (e) {} }
+  if (SHEET_URL && /^https:\/\/script\.google(usercontent)?\.com\//.test(SHEET_URL) && d.kind !== "link") { try { fetch(SHEET_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(Object.assign({}, d, { worldName: world ? WBYID[world].name : "Aula", sala: SALA })) }).catch(() => {}); } catch (e) {} }
 }
 
 // ---------- Chat y jugadores ----------
