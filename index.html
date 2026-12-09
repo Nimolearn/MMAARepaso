@@ -2068,7 +2068,7 @@ function leaveOver(arrived) {
   if (firstTime) { firstTime = false; setTimeout(openNimo, 300); }
 }
 $("#ogo").onclick = () => leaveOver();
-setInterval(() => { if (overOn) renderOver(); }, 3000);
+setInterval(() => { if (overOn) renderOver(); }, 1000);
 (function ol(t) { if (overOn && $("#ocv")) drawOver(t); requestAnimationFrame(ol); })(0);
 
 
@@ -2200,13 +2200,14 @@ let mq = null, online = false;
 const myId = IS_PROF ? "profe-" + uid() : PLAYPROF ? "profe-juega" : ((load() && load().id) || uid());
 const DMID = (IS_PROF || PLAYPROF) ? "profe" : myId;
 function connect() {
+  if (mq) { sendPresence(true); pub("hi", { id: myId }); return; }
   let bi = 0;
   const tryB = () => {
     const url = BROKERS[bi % BROKERS.length]; bi++;
     try {
       mq = mqtt.connect(url, { clientId: "nl_" + uid(), clean: true, keepalive: 30, reconnectPeriod: 0, connectTimeout: 8000 });
     } catch (e) { return setTimeout(tryB, 1500); }
-    mq.on("connect", () => { online = true; setNet(true); mq.subscribe(BASE + "/#"); mq.subscribe(`nimolearn/v1/cfg-${SALA}`); sendPresence(true); if (IS_PROF) mq.publish(BASE + "/prof", JSON.stringify({ cmd: "hello" })); });
+    mq.on("connect", () => { online = true; setNet(true); mq.subscribe(BASE + "/#"); mq.subscribe(`nimolearn/v1/cfg-${SALA}`); sendPresence(true); pub("hi", { id: myId }); if (IS_PROF) mq.publish(BASE + "/prof", JSON.stringify({ cmd: "hello" })); });
     mq.on("message", (topic, payload) => { let d; try { d = JSON.parse(payload.toString()); } catch (e) { return; } if (topic === `nimolearn/v1/cfg-${SALA}`) return onMsg("cfg", d); onMsg(topic.slice(BASE.length + 1), d); });
     const down = () => { if (!online && mq._tried) return; mq._tried = true; online = false; setNet(false); try { mq.end(true); } catch (e) {} setTimeout(tryB, 2500); };
     mq.on("close", down); mq.on("error", down);
@@ -2231,11 +2232,14 @@ const chatLog = [];
 function onMsg(sub, d) {
   if (sub.startsWith("p/")) {
     if (d.id === myId) return;
+    const isNew = !others[d.id] || now() - (others[d.id].seen || 0) > 15000;
+    if (isNew && !IS_PROF && me && d.name) { toast(`👋 <b>${esc(d.name)}</b> ha entrado en el juego`, 2500); if (overOn) setTimeout(renderOver, 50); }
     const o = others[d.id] || (others[d.id] = { rx: d.x * T, ry: d.y * T });
     if (o.world !== d.world) { o.rx = d.x * T; o.ry = d.y * T; }
     Object.assign(o, d, { seen: now() });
     roster[d.id] = Object.assign(roster[d.id] || {}, d, { seen: now() });
     if (!IS_PROF) { renderPlayers(); voiceSync(); } else profDirty = true;
+  } else if (sub === "hi") { if (d.id !== myId) { setTimeout(() => { sendPresence(true); if (IS_PROF && voice.on) profVoicePresence(); }, Math.random() * 600); }
   } else if (sub === "leave") { delete others[d.id]; if (roster[d.id]) roster[d.id].seen = 0; renderPlayers(); profDirty = true; voiceDrop(d.id); }
   else if (sub === "chat") { chatLog.push(d); if (chatLog.length > 300) chatLog.shift(); renderChat(); if (IS_PROF) profChat(d); else if (d.id !== myId && !sideOpen("chat")) { $("#bChat").classList.add("ping"); } }
   else if (sub === "dm") { if (d.to === DMID && d.from !== DMID) gotDM(d); }
