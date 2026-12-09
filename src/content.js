@@ -527,15 +527,15 @@ const QUICK = {
 // Tienda de atuendos (estilo tienda de disfraces). El primero es gratis.
 const SKINS = [
   { id: "aprendiz", name: "Aprendiz", price: 0, shirt: "#9aa0a6", pants: "#5f6368", hat: null, desc: "Tal como llegas. ¡Todo por ganar!" },
-  { id: "exploradora", name: "Exploradora", price: 60, shirt: "#5aa05a", pants: "#7a5a3a", hat: "cap", hatc: "#d9a441", desc: "Para recorrer los 8 mundos." },
-  { id: "maga", name: "Maga del Feedback", price: 100, shirt: "#6c4bd1", pants: "#3b2a7a", hat: "wizard", hatc: "#6c4bd1", cape: "#3b2a7a", desc: "Convierte comentarios en magia." },
-  { id: "caballero", name: "Caballero Rúbrica", price: 140, shirt: "#b8c0cc", pants: "#6f7b8a", hat: "helmet", hatc: "#d0d6de", desc: "Armadura de criterios claros." },
-  { id: "pirata", name: "Pirata Gamificada", price: 180, shirt: "#e8e8e8", pants: "#2c3e8a", hat: "bandana", hatc: "#d63a3a", desc: "Busca tesoros... de aprendizaje." },
-  { id: "astro", name: "Astronauta de Datos", price: 220, shirt: "#f2f2f2", pants: "#c9c9c9", hat: "space", hatc: "#9ad8ff", desc: "Lee los datos desde el espacio." },
-  { id: "ninja", name: "Ninja Formativo", price: 260, shirt: "#2a2a3a", pants: "#2a2a3a", hat: "ninja", hatc: "#2a2a3a", desc: "Feedback rápido y certero." },
-  { id: "robot", name: "Robot IA", price: 300, shirt: "#7f8fa6", pants: "#57606f", hat: "antenna", hatc: "#ff6b6b", desc: "Asistente... bajo supervisión docente." },
-  { id: "zorro", name: "Zorro Nimo", price: 380, shirt: "#f15a24", pants: "#ffffff", hat: "fox", hatc: "#f15a24", desc: "El traje oficial de @NimoLearn." },
-  { id: "leyenda", name: "Leyenda Dorada", price: 480, shirt: "#f5c542", pants: "#b8860b", hat: "crown", hatc: "#ffd700", cape: "#c0392b", desc: "Solo para quien domina la evaluación." }
+  { id: "exploradora", name: "Exploradora", price: 120, shirt: "#5aa05a", pants: "#7a5a3a", hat: "cap", hatc: "#d9a441", desc: "Para recorrer los 8 mundos." },
+  { id: "maga", name: "Maga del Feedback", price: 200, shirt: "#6c4bd1", pants: "#3b2a7a", hat: "wizard", hatc: "#6c4bd1", cape: "#3b2a7a", desc: "Convierte comentarios en magia." },
+  { id: "caballero", name: "Caballero Rúbrica", price: 280, shirt: "#b8c0cc", pants: "#6f7b8a", hat: "helmet", hatc: "#d0d6de", desc: "Armadura de criterios claros." },
+  { id: "pirata", name: "Pirata Gamificada", price: 360, shirt: "#e8e8e8", pants: "#2c3e8a", hat: "bandana", hatc: "#d63a3a", desc: "Busca tesoros... de aprendizaje." },
+  { id: "astro", name: "Astronauta de Datos", price: 440, shirt: "#f2f2f2", pants: "#c9c9c9", hat: "space", hatc: "#9ad8ff", desc: "Lee los datos desde el espacio." },
+  { id: "ninja", name: "Ninja Formativo", price: 520, shirt: "#2a2a3a", pants: "#2a2a3a", hat: "ninja", hatc: "#2a2a3a", desc: "Feedback rápido y certero." },
+  { id: "robot", name: "Robot IA", price: 600, shirt: "#7f8fa6", pants: "#57606f", hat: "antenna", hatc: "#ff6b6b", desc: "Asistente... bajo supervisión docente." },
+  { id: "zorro", name: "Zorro Nimo", price: 760, shirt: "#f15a24", pants: "#ffffff", hat: "fox", hatc: "#f15a24", desc: "El traje oficial de @NimoLearn." },
+  { id: "leyenda", name: "Leyenda Dorada", price: 960, shirt: "#f5c542", pants: "#b8860b", hat: "crown", hatc: "#ffd700", cape: "#c0392b", desc: "Solo para quien domina la evaluación." }
 ];
 
 const TEMA_RESUMEN = {
@@ -556,10 +556,10 @@ const CAMPUS = {
   videos: { 1: "https://unir.cloud.panopto.eu/Panopto/Pages/Embed.aspx?id=19d29da8-cb87-48ac-b24c-b3a70143e7ed", 2: "https://unir.cloud.panopto.eu/Panopto/Pages/Embed.aspx?id=4472ed95-2255-400b-8ebd-b3a8016308f0", 3: "https://unir.cloud.panopto.eu/Panopto/Pages/Embed.aspx?id=43561d4a-feb2-48dd-87b2-b3a90142e615", 4: "https://unir.cloud.panopto.eu/Panopto/Pages/Embed.aspx?id=03a86816-cb34-4291-b9a2-b3a9015aa220", 5: "https://unir.cloud.panopto.eu/Panopto/Pages/Embed.aspx?id=b2bee01c-4b2f-42ac-8d7f-b3aa011d566f", 6: "https://unir.cloud.panopto.eu/Panopto/Pages/Embed.aspx?id=20e80a23-b7d5-4cf8-a67b-b3ab00acef87", 7: "https://unir.cloud.panopto.eu/Panopto/Pages/Embed.aspx?id=24123a19-569e-4ab6-bc35-b3ab00bc441e", 8: "https://unir.cloud.panopto.eu/Panopto/Pages/Embed.aspx?id=3e1fd945-6b48-4b2f-8480-b3ab00d265a9" }
 };
 const PETS = [
-  { id: "miau", name: "Piskis", price: 70, power: "coins", desc: "Encuentra monedas: +5 🪙 extra en cada reto." },
-  { id: "gotita", name: "Gotita", price: 110, power: "veiled", desc: "Mira de reojo la buena respuesta (sin decirla) una vez por reto." },
-  { id: "zorrito", name: "Zorrito Nimo", price: 150, power: "hint", desc: "Te da una pista del concepto clave antes de responder." },
-  { id: "buho", name: "Búho Sabio", price: 180, power: "links", desc: "Te lleva al tema, al vídeo del campus y a la Documentación." },
-  { id: "bip", name: "Bip", price: 240, power: "remove", desc: "Tacha una opción incorrecta en cada reto." },
-  { id: "chispa", name: "Jeyu", price: 320, power: "heal", desc: "Recupera 1 ❤️ cada vez que superas un reto." }
+  { id: "miau", name: "Piskis", price: 140, power: "coins", desc: "Encuentra monedas: +3 🪙 extra en cada reto." },
+  { id: "gotita", name: "Gotita", price: 220, power: "veiled", desc: "Mira de reojo la buena respuesta (sin decirla) una vez por reto." },
+  { id: "zorrito", name: "Zorrito Nimo", price: 300, power: "hint", desc: "Te da una pista del concepto clave antes de responder." },
+  { id: "buho", name: "Búho Sabio", price: 360, power: "links", desc: "Te lleva al tema, al vídeo del campus y a la Documentación." },
+  { id: "bip", name: "Bip", price: 480, power: "remove", desc: "Tacha una opción incorrecta en cada reto." },
+  { id: "chispa", name: "Jeyu", price: 640, power: "heal", desc: "Recupera 1 ❤️ cada vez que superas un reto." }
 ];

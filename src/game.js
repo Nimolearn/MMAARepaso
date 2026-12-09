@@ -16,7 +16,7 @@ const GROUPS = (Q.get("grupos") || "1,3,5").split(",").map(s => s.trim()).filter
 const BROKERS = ["wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt"];
 const BASE = `nimolearn/v1/${SALA}`;
 const LS = `nimolearn_${SALA}` + (PLAYPROF ? "_profe" : "");
-const COIN = { first: 30, retry: 15, open: 25, resource: 20, quick: 15, crystal: 50, chat: 2, chatMax: 20, kudos: 10 };
+const COIN = { first: 15, retry: 8, open: 12, resource: 10, quick: 8, crystal: 25, chat: 1, chatMax: 10, kudos: 5 };
 const ALL = WORLDS.concat([TOWER]);
 const WBYID = Object.fromEntries(ALL.map(w => [w.id, w]));
 const $ = s => document.querySelector(s);
@@ -81,7 +81,7 @@ const HUB = [
   "#...DD...DD...DD...#",
   "6..................8",
   "#..................#",
-  "#..F.............T.#",
+  "#..F.........A...T.#",
   "#..................#",
   "#........99........#",
   "####################"
@@ -106,6 +106,7 @@ function buildHub() {
     else if (ch === "N") npcs.push({ x, y, kind: "nimo" });
     else if (ch === "T") npcs.push({ x, y, kind: "shop" });
     else if (ch === "F") npcs.push({ x, y, kind: "fountain" });
+    else if (ch === "A") npcs.push({ x, y, kind: "arena" });
     tiles.push(t);
   }
   return { theme: THEMES.hub, tiles, npcs, portals, wid: 0 };
@@ -233,6 +234,7 @@ function drawNPC(c, n, t) {
   const X = n.x * T, Y = n.y * T;
   if (n.kind === "nimo") { drawFox(c, X, Y, t); return bubble(c, X, Y, "?", t); }
   if (n.kind === "shop") { R(c, OUT, X - 2, Y + 4, 20, 12); R(c, "#d63a3a", X - 1, Y + 5, 18, 3); R(c, "#ffffff", X + 2, Y + 5, 3, 3); R(c, "#ffffff", X + 9, Y + 5, 3, 3); R(c, "#c98b3a", X - 1, Y + 8, 18, 7); drawChar(c, X, Y - 6, "down", 0, { tone: TONES[1], hair: HAIRS[4], shirt: "#ffd84a", pants: "#3a3a5a", hat: "wizard", hatc: "#e86ab0" }); return bubble(c, X, Y - 4, "$", t); }
+  if (n.kind === "arena") { const f = Math.floor(t / 200) % 2; R(c, OUT, X - 1, Y - 6, 18, 22); R(c, "#7a6f9b", X, Y - 5, 16, 20); R(c, "#9d93c2", X, Y - 5, 16, 3); R(c, "#1e1640", X + 4, Y + 1, 8, 14); R(c, "#4a3b78", X + 5, Y + 2, 6, 13); R(c, "#ffd84a", X + 7, Y + 4 + f, 2, 2); R(c, OUT, X + 3, Y - 12, 10, 7); R(c, "#e63946", X + 4, Y - 11, 8, 5); R(c, "#fff", X + 5, Y - 10, 1, 3); R(c, "#fff", X + 10, Y - 10, 1, 3); R(c, "#fff", X + 6, Y - 9, 4, 1); nameTag(c, X, Y - 10, "⚔️ Desafío", "#ffd84a"); return; }
   if (n.kind === "fountain") { R(c, OUT, X, Y + 4, 16, 12); R(c, "#9aa4b5", X + 1, Y + 5, 14, 10); R(c, "#5aaee8", X + 3, Y + 7, 10, 5); const f = Math.floor(t / 150) % 3; R(c, "#a8dcff", X + 7, Y - f, 2, 7 + f); R(c, "#ff5a7a", X + 6, Y - 6, 4, 3); R(c, "#ff5a7a", X + 5, Y - 5, 6, 2); return; }
   if (n.kind === "sign") { R(c, OUT, X + 7, Y + 8, 3, 8); R(c, "#8a5a2b", X + 8, Y + 9, 1, 7); R(c, OUT, X, Y, 16, 10); R(c, "#d9a55b", X + 1, Y + 1, 14, 8); R(c, "#8a5a2b", X + 3, Y + 3, 10, 1); R(c, "#8a5a2b", X + 3, Y + 5, 8, 1); return bubble(c, X, Y + 2, "!", t); }
   if (n.kind === "boss") { drawBoss(c, X - 8, Y - 14, 1, t, m_th(), !bossReady(world)); return; }
@@ -312,6 +314,7 @@ function interact() {
   sfx.talk();
   if (n.kind === "nimo") return openNimo();
   if (n.kind === "shop") return openShop();
+  if (n.kind === "arena") return openDesafio();
   if (n.kind === "fountain") { me.lives = maxLives(); save(); updateHud(); sfx.crystal(); return dialog("Bebes de la Fuente del Feedback... ¡Recuperas todas las vidas! ❤️ Vuelve cuando lo necesites.", "Fuente de recuperación"); }
   if (n.kind === "boss") return openBoss();
   if (n.kind === "sign") return openResumen(world);
@@ -441,7 +444,7 @@ function finish(ch, ok, tries, text, coins) {
   const before = crystals(me);
   me.done[ch.id] = { ok, tries, at: now() }; save();
   sendAnswer(ch, ok, tries, text && !["abierta", "caso", "recurso"].includes(ch.type) ? "Eligió: " + text : text);
-  if (first) { addCoins(coins, "por «" + ch.title + "»"); sfx.ok(); const pp = petOf(); if (pp && pp.power === "coins") addCoins(5, "que ha encontrado " + pp.name, true); if (pp && pp.power === "heal" && me.lives < maxLives()) { me.lives++; save(); toast("🔥 " + pp.name + " te cura +1 ❤️"); } }
+  if (first) { addCoins(coins, "por «" + ch.title + "»"); sfx.ok(); const pp = petOf(); if (pp && pp.power === "coins") addCoins(3, "que ha encontrado " + pp.name, true); if (pp && pp.power === "heal" && me.lives < maxLives()) { me.lives++; save(); toast("🔥 " + pp.name + " te cura +1 ❤️"); } }
   const after = crystals(me);
   const nw = after.find(x => !before.includes(x));
   if (nw) setTimeout(() => { sfx.crystal(); addCoins(COIN.crystal, "¡Cristal!"); toast(`💎 ¡Cristal de <b>${esc(WBYID[nw].name)}</b>!`, 4000); chatSys(`💎 ${me.name} ha conseguido el cristal de ${WBYID[nw].name}`); }, 600);
@@ -604,7 +607,7 @@ function bossFight(wid) {
   (function a(t) { if (!anim || !$("#bcv")) return; bc.clearRect(0, 0, 192, 200); bc.save(); if (hit > 0) { bc.translate((Math.random() - .5) * 10, 0); bc.globalAlpha = .6; hit--; } drawBoss(bc, 0, 0, 6, t, th, false); bc.restore(); requestAnimationFrame(a); })(0);
   const upd = () => { $("#bhp").style.width = (hp / maxHp * 100) + "%"; $("#blives").textContent = "❤️".repeat(me.lives) + "🖤".repeat(Math.max(0, maxLives() - me.lives)); };
   const end = win => { anim = false; clearInterval(timer); playMusic();
-    if (win) { me.boss[wid] = true; me.lives = maxLives(); save(); sfx.crystal(); addCoins(COIN.crystal + 30, "¡Guardián derrotado!"); const ab = ABIL.find(a => a.w === wid);
+    if (win) { me.boss[wid] = true; me.lives = maxLives(); save(); sfx.crystal(); addCoins(COIN.crystal + 15, "¡Guardián derrotado!"); const ab = ABIL.find(a => a.w === wid);
       chatSys(`⚔️ ${me.name} ha derrotado a ${name} y gana ${ab.ic} ${ab.name}`); sendAnswer({ id: "boss" + wid, title: "Guardián: " + name }, true, 0, "derrotado");
       $("#bq").innerHTML = `<div class="fb ok">🏆 ¡Has derrotado a ${esc(name)}!<br>💎 Cristal de ${esc(WBYID[wid].name)}<br>Nueva habilidad: <b>${ab.ic} ${esc(ab.name)}</b> · ${esc(ab.desc)}</div><button class="btn" id="cont">¡Genial! ▶</button>`; }
     else { sendAnswer({ id: "boss" + wid, title: "Guardián: " + name }, false, 0, "derrotado por el guardián"); $("#bq").innerHTML = `<div class="fb ko">💔 ${esc(name)} te ha vencido... Recupera vidas en la Fuente del Aula o con los vecinos y vuelve a intentarlo. ¡Ahora sabes más!</div><button class="btn" id="cont">Volver</button>`; }
@@ -1217,7 +1220,99 @@ function exportCsv() {
 $("#pplay") && ($("#pplay").onclick = () => window.open(location.pathname + "?sala=" + encodeURIComponent(SALA) + "&jugarprofe", "_blank"));
 $("#pcopy") && ($("#pcopy").onclick = () => { $("#plink").select(); navigator.clipboard && navigator.clipboard.writeText($("#plink").value); toast("Enlace copiado"); });
 
-if (Q.has("debug")) window.__nl = { openChallenge, openBoss, bossFight, openShop, openMap, enterWorld: w => { world = w; }, others: () => others, me: () => me, setMe: o => Object.assign(me, o), openQuick, talkSkip };
+// ---------- Sala del Desafío (ampliación: saltar a la respuesta correcta) ----------
+const DZ_CAP = 120;
+function dzPool() {
+  const pool = [];
+  Object.values(QUICK).flat().forEach(q => pool.push({ q: q.q, A: "✔ Verdadero", B: "✘ Falso", ok: q.a ? "A" : "B", fb: q.fb, vf: true }));
+  [...WORLDS, TOWER].forEach(w => w.challenges.forEach(ch => {
+    if (ch.type === "situacion" && ch.options) { const ok = ch.options.find(o => o.ok); ch.options.filter(o => !o.ok).forEach(ko => { const L = Math.random() < .5; pool.push({ q: `${ch.title}: ${ch.text}`, A: L ? ok.t : ko.t, B: L ? ko.t : ok.t, ok: L ? "A" : "B", fb: ok.fb || ch.fb }); }); }
+    if (ch.type === "clasifica") ch.items.forEach(it => { const nm = x => /^T\d$/.test(x) ? "Tema " + x.slice(1) : x; const bad = ch.cats[(it.c + 1 + Math.floor(Math.random() * (ch.cats.length - 1))) % ch.cats.length]; const L = Math.random() < .5; pool.push({ q: `¿Dónde va? «${it.t}»`, A: nm(L ? ch.cats[it.c] : bad), B: nm(L ? bad : ch.cats[it.c]), ok: L ? "A" : "B", fb: `Va en: ${nm(ch.cats[it.c])}.` }); });
+    if (ch.type === "analiza" && !ch.pickRight && ch.doc) { const bad = ch.doc.lines[ch.wrong[0]]; ch.doc.lines.forEach((ln, i) => { if (ch.wrong.includes(i)) return; const L = Math.random() < .5; pool.push({ q: "¿Cuál de estas dos afirmaciones es INCORRECTA?", A: L ? bad : ln, B: L ? ln : bad, ok: L ? "A" : "B", fb: ch.fb }); }); }
+  }));
+  return shuffle(pool);
+}
+function dzToday() { const d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
+function dzEarned() { return me.dz && me.dz.d === dzToday() ? me.dz.c : 0; }
+function openDesafio() {
+  talk([`¡Bienvenid@ a la Sala del Desafío! ⚔️ Es de ampliación: sirve para repasar todos los temas y ganar monedas extra.`, `Estás en la columna del centro. Cuando salga la pregunta, salta a la plataforma de la respuesta correcta: ⬅️ A o B ➡️ (flechas, teclas A/D o tocando el botón).`, `Si fallas, la plataforma se derrumba y caes. Algunas plataformas tienen bichos del olvido: ¡salta encima del correcto para golpearlo! Y date prisa: la columna también se cae. Tienes 3 corazones.`, `Hoy puedes ganar hasta ${DZ_CAP} 🪙 aquí (llevas ${dzEarned()}). Tu récord: nivel ${me.dRec || 0}. ¿Preparad@?`], "Guardiana del Desafío", { look: 3 }, dzStart);
+}
+function dzStart() {
+  const W = 320, H = 200, CX = 160, GY = 128, PX = { A: 72, B: 248 };
+  let pool = dzPool(), qi = 0, lvl = 1, hearts = 3, run = 0, combo = 0, phase = "ask", tP = 0, q = null, tMax = 15, left = 15, pick = null, enemy = false, parts = [], rocks = [], last = performance.now(), msg = "", stomp = 0, alive = true, ended = false;
+  MUSIC.play("boss");
+  openModal(`<div class="dz"><div class="dzh"><b>⚔️ Sala del Desafío</b><span id="dzst"></span></div><div class="dzq" id="dzq"></div><div class="dzw"><canvas id="dzc" width="${W}" height="${H}"></canvas><div class="dzmsg hide" id="dzmsg"></div></div><div class="dzb"><button class="btn dzA" id="dzA"></button><button class="btn dzB" id="dzB"></button></div></div>`, "dz-m");
+  const cv = $("#dzc"), c = cv.getContext("2d"); c.imageSmoothingEnabled = false;
+  const st = () => { $("#dzst").innerHTML = `Nivel <b>${lvl}</b> · ${"❤️".repeat(hearts)}${"🖤".repeat(3 - hearts)} · 🪙 +${run}${combo > 1 ? ` · 🔥x${combo}` : ""}`; };
+  const pay = n => { const room = Math.max(0, DZ_CAP - dzEarned()); const g = Math.min(n, room); if (g > 0) { me.dz = { d: dzToday(), c: dzEarned() + g }; me.coins += g; run += g; save(); updateHud(); sfx.coin(); } return g; };
+  const next = () => {
+    if (qi >= pool.length) { pool = dzPool(); qi = 0; }
+    q = pool[qi++]; enemy = lvl % 3 === 0; pick = null; phase = "ask"; tP = 0;
+    const len = q.q.length + q.A.length + q.B.length;
+    tMax = Math.max(7, Math.min(26, 8 + len / 22) * (1 - Math.min(.35, (lvl - 1) * .025))); left = tMax;
+    $("#dzq").textContent = (enemy ? "👾 " : "") + q.q; $("#dzA").innerHTML = `<b>◀ A</b> ${esc(q.A)}`; $("#dzB").innerHTML = `${esc(q.B)} <b>B ▶</b>`;
+    $("#dzA").disabled = $("#dzB").disabled = false; $("#dzmsg").classList.add("hide"); st();
+  };
+  const choose = s => { if (phase !== "ask") return; pick = s; phase = "jump"; tP = 0; $("#dzA").disabled = $("#dzB").disabled = true; sfx.talk(); };
+  const say = (html, btn) => { const m = $("#dzmsg"); m.innerHTML = html + (btn ? `<br><button class="btn sm" id="dzgo">${btn}</button>` : ""); m.classList.remove("hide"); const g = $("#dzgo"); if (g) g.onclick = e => { e.stopPropagation(); m.classList.add("hide"); hearts > 0 ? next() : over(); }; };
+  const burst = (x, y, col, n) => { for (let i = 0; i < n; i++) parts.push({ x, y, vx: (Math.random() - .5) * 120, vy: -Math.random() * 120 - 20, l: .8, col }); };
+  const over = () => { phase = "over"; ended = true; const rec = lvl - 1 > (me.dRec || 0); if (rec) { me.dRec = lvl - 1; save(); if (lvl - 1 >= 5) chatSys(`⚔️ ${me.name} ha llegado al nivel ${lvl - 1} en la Sala del Desafío`); }
+    say(`<b>¡Fin del desafío!</b><br>Has llegado al nivel <b>${lvl - 1}</b>${rec ? " 🏆 ¡Nuevo récord!" : ` (récord: ${me.dRec || 0})`}<br>Monedas ganadas: 🪙 ${run}${dzEarned() >= DZ_CAP ? `<br><small>Has llegado al máximo de hoy (${DZ_CAP} 🪙). Puedes seguir jugando por el récord.</small>` : ""}<br><button class="btn sm" id="dzre">🔁 Otra vez</button> <button class="btn sm ghost" id="dzout">Salir</button>`);
+    $("#dzre").onclick = () => { dzStop(); dzStart(); }; $("#dzout").onclick = () => closeModal(); };
+  const fail = why => { hearts--; combo = 0; sfx.bad(); st(); const right = q.ok === "A" ? q.A : q.B;
+    setTimeout(() => { if (!alive) return; say(`${why}<br><span class="dzfb">✔ La buena era: <b>${esc(right)}</b>${q.fb ? `<br>${esc(q.fb)}` : ""}</span>`, hearts > 0 ? "Seguir ▶" : "Ver resultado ▶"); }, 900); };
+  const win = () => { combo++; const g = pay((enemy ? 3 : 2) + (combo >= 3 ? 1 : 0)); sfx.ok(); if (enemy) { stomp = .5; burst(PX[pick], GY - 10, "#b06cff", 18); }
+    burst(PX[pick], GY - 20, "#ffd84a", 10); msg = q.fb ? q.fb : ""; if (lvl % 5 === 0) pay(5); };
+  function dzStop() { alive = false; document.removeEventListener("keydown", key, true); }
+  const key = e => { if (!$("#dzc")) return dzStop(); if (["ArrowLeft", "a", "A"].includes(e.key)) { e.preventDefault(); e.stopPropagation(); choose("A"); } else if (["ArrowRight", "d", "D"].includes(e.key)) { e.preventDefault(); e.stopPropagation(); choose("B"); } else if (e.key === " " || e.key === "Enter") { const g = $("#dzgo"); if (g) { e.preventDefault(); e.stopPropagation(); g.click(); } } };
+  document.addEventListener("keydown", key, true);
+  $("#dzA").onclick = () => choose("A"); $("#dzB").onclick = () => choose("B");
+  // dibujo
+  const pillar = (x, y, w, h, shake) => { const sx = shake ? (Math.random() - .5) * 2 : 0; R(c, "#1b1730", x - w / 2 - 1 + sx, y, w + 2, h); R(c, "#7a6f9b", x - w / 2 + sx, y + 1, w, h); for (let k = y + 6; k < y + h; k += 8) R(c, "#5d5280", x - w / 2 + sx, k, w, 1); R(c, "#9d93c2", x - w / 2 + sx, y + 1, w, 3); };
+  const plat = (x, y, label, state, a) => { const w = 64; c.save(); c.globalAlpha = a == null ? 1 : a; R(c, "#1b1730", x - w / 2 - 1, y - 1, w + 2, 10); R(c, state === "ok" ? "#5ad17a" : state === "ko" ? "#c9524a" : "#a0795a", x - w / 2, y, w, 8); R(c, "#d9b27a", x - w / 2, y, w, 2);
+    if (state === "ko") { R(c, "#1b1730", x - 6, y, 2, 8); R(c, "#1b1730", x + 8, y + 2, 2, 6); }
+    R(c, "#1b1730", x - 1, y - 18, 3, 18); R(c, "#1b1730", x - 9, y - 30, 19, 13); R(c, label === "A" ? "#3a8bd9" : "#e07a5f", x - 8, y - 29, 17, 11); c.fillStyle = "#fff"; c.font = "bold 9px monospace"; c.textAlign = "center"; c.fillText(label, x + 1, y - 20); c.restore(); };
+  const slime = (x, y, t, sq) => { const b = Math.sin(t / 150) * 1.5, h = sq > 0 ? 6 : 12, w = sq > 0 ? 26 : 20; R(c, "#1b1730", x - w / 2 - 1, y - h - 1 + (sq > 0 ? 0 : b), w + 2, h + 1); R(c, "#8a4fd6", x - w / 2, y - h + (sq > 0 ? 0 : b), w, h); R(c, "#b98bff", x - w / 2 + 2, y - h + 1 + (sq > 0 ? 0 : b), 4, 2); if (!sq) { R(c, "#fff", x - 5, y - 9 + b, 4, 4); R(c, "#fff", x + 2, y - 9 + b, 4, 4); R(c, "#1b1730", x - 4, y - 8 + b, 2, 2); R(c, "#1b1730", x + 3, y - 8 + b, 2, 2); R(c, "#1b1730", x - 2, y - 3 + b, 5, 1); } };
+  const hero = (x, y, dir, fr) => { c.save(); c.translate(Math.round(x), Math.round(y)); c.scale(2, 2); drawChar(c, -8, -16, dir, fr, lookOf(me)); c.restore(); };
+  const stars = Array.from({ length: 40 }, () => [Math.random() * W, Math.random() * H, Math.random()]);
+  let scroll = 0;
+  function frame(now2) {
+    if (!alive) return; if (!$("#dzc")) return dzStop();
+    const dt = Math.min(.05, (now2 - last) / 1000); last = now2; tP += dt; const t = now2;
+    // lógica
+    if (phase === "ask") { left -= dt; if (left <= 0) { phase = "timeout"; tP = 0; } }
+    if (Math.random() < dt * (1 + lvl * .15)) rocks.push({ x: 20 + Math.random() * 280, y: -10, v: 60 + Math.random() * 80, s: 2 + Math.random() * 4 });
+    rocks.forEach(r => r.y += r.v * dt); rocks = rocks.filter(r => r.y < H + 10);
+    parts.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 300 * dt; p.l -= dt; }); parts = parts.filter(p => p.l > 0);
+    if (stomp > 0) stomp -= dt;
+    // fondo
+    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#1e1640"); g.addColorStop(1, "#4a3b78"); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    stars.forEach(s => { const y = (s[1] + scroll * 40 * s[2]) % H; R(c, s[2] > .6 ? "#fff6b0" : "#8f84c7", s[0], y, 1, 1); });
+    for (let k = 0; k < 2; k++) { const x = k ? W - 14 : 0; R(c, "#2b2350", x, 0, 14, H); for (let y = (scroll * 60) % 12 - 12; y < H; y += 12) R(c, "#3a3068", x + (y / 12 % 2 ? 0 : 7), y, 7, 1); }
+    rocks.forEach(r => { R(c, "#1b1730", r.x - 1, r.y - 1, r.s + 2, r.s + 2); R(c, "#8d7f6a", r.x, r.y, r.s, r.s); });
+    // escena
+    let px = CX, py = GY, dir = "down", fr = 0, cOff = 0, cA = 1, pA = { A: 1, B: 1 }, pY = { A: GY, B: GY }, pS = { A: "", B: "" };
+    if (phase === "ask") { const sh = left < 2.5; pillar(CX, GY, 28, 80, sh); cOff = 0; }
+    if (phase === "timeout") { const k = Math.min(1, tP / 1); pillar(CX, GY + k * k * 120, 28, 80, false); py = GY + k * k * 140; dir = "down"; if (tP > 1 && !q._f) { q._f = 1; fail("⏳ ¡Se acabó el tiempo y la columna se ha derrumbado!"); phase = "wait"; } }
+    if (phase === "jump") { const k = Math.min(1, tP / .55); px = CX + (PX[pick] - CX) * k; py = GY - Math.sin(k * Math.PI) * 50 + (pY[pick] - GY) * k; dir = pick === "A" ? "left" : "right"; fr = 1; pillar(CX, GY, 28, 80, false);
+      if (k >= 1) { tP = 0; if (pick === q.ok) { phase = "land"; win(); } else { phase = "fall"; sfx.bad(); } } }
+    if (phase === "land") { px = PX[pick]; py = GY; dir = "down"; pS[pick] = "ok"; pillar(CX, GY, 28, 80, false); if (tP > .9) { phase = "adv"; tP = 0; } }
+    if (phase === "adv") { const k = Math.min(1, tP / .8); scroll += dt; const off = k * 150; c.save(); c.translate(0, off); pillar(CX, GY, 28, 80, false); plat(PX.A, GY, "A", pick === "A" ? "ok" : "", pick === "A" ? 1 : 1 - k); plat(PX.B, GY, "B", pick === "B" ? "ok" : "", pick === "B" ? 1 : 1 - k); c.restore();
+      c.save(); c.translate(0, off - 150); pillar(CX, GY, 28, 80, false); c.restore(); px = PX[pick] + (CX - PX[pick]) * k; py = GY + off - Math.sin(k * Math.PI) * 40 - k * 150; dir = "up"; fr = 1;
+      if (k >= 1) { lvl++; next(); } }
+    if (phase === "fall" || (phase === "wait" && pick)) { const k = Math.min(1.6, tP); pS[pick] = "ko"; pY[pick] = GY + k * k * 90; pA[pick] = Math.max(0, 1 - k / 1.6); px = PX[pick]; py = pY[pick]; pillar(CX, GY, 28, 80, false); if (phase === "fall" && tP > .2 && !q._f) { q._f = 1; fail(enemy ? "👾 ¡Ese bicho tenía la respuesta equivocada y te ha tirado!" : "💥 ¡Plataforma equivocada! Se ha derrumbado."); phase = "wait"; } }
+    if (phase === "wait" && !pick) { pillar(CX, GY + 120, 28, 80, false); py = H + 40; }
+    if (phase === "over") pillar(CX, GY, 28, 80, false);
+    if (phase !== "adv") { ["A", "B"].forEach(s => { plat(PX[s], pY[s], s, pS[s], pA[s]); if (enemy && !(phase === "land" && pick === s && stomp <= 0) && pA[s] > .3) slime(PX[s] + 14, pY[s], t + (s === "A" ? 0 : 400), phase === "land" && pick === s ? 1 : 0); }); }
+    if (!(phase === "wait" && !pick) && phase !== "over") hero(px, py, dir, fr ? Math.floor(t / 120) : 0);
+    parts.forEach(p => R(c, p.col, p.x, p.y, 2, 2));
+    // tiempo
+    if (phase === "ask") { const k = left / tMax; R(c, "#1b1730", 20, 8, 280, 6); R(c, k < .25 ? "#e63946" : k < .5 ? "#f4a261" : "#5ad17a", 21, 9, 278 * k, 4); }
+    requestAnimationFrame(frame);
+  }
+  next(); requestAnimationFrame(frame);
+}
+if (Q.has("debug")) window.__nl = { openDesafio, dzStart, openChallenge, openBoss, bossFight, openShop, openMap, enterWorld: w => { world = w; }, others: () => others, me: () => me, setMe: o => Object.assign(me, o), openQuick, talkSkip };
 // ---------- Arranque ----------
 document.querySelectorAll(".sala").forEach(e => e.textContent = SALA);
 if (IS_PROF) { $("#login").classList.add("hide"); showProf(); } else showLogin();

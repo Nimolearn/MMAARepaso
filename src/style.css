@@ -210,3 +210,16 @@ body.prof #rotate{display:none!important}
 @keyframes spkp{50%{transform:scale(1.12)}}
 .sk .perk{color:#6c4bd1;font-weight:bold}
 .btn.gen{opacity:.6}.btn.gen.on{opacity:1;outline:3px solid var(--gold)}
+
+.modal.dz-m .mwrap{background:linear-gradient(#2b2450,#4a3b78);color:#fff;width:min(900px,96vw)}
+.dz .dzh{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:18px;margin-bottom:6px}
+.dz .dzq{background:#fff8e6;color:#1b1730;border:3px solid #1b1730;padding:8px 10px;font-size:18px;min-height:44px;margin-bottom:6px}
+.dz .dzw{position:relative}
+.dz canvas{width:auto;max-width:100%;height:min(46vh,380px);aspect-ratio:320/200;margin:0 auto;image-rendering:pixelated;border:3px solid #1b1730;display:block;background:#1e1640}
+.dz .dzmsg{position:absolute;left:8%;right:8%;top:14%;background:#fff8e6;color:#1b1730;border:3px solid #1b1730;box-shadow:4px 4px 0 #1b1730;padding:10px;text-align:center;font-size:17px;max-height:75%;overflow:auto}
+.dz .dzmsg.hide{display:none}
+.dz .dzfb{font-size:15px}
+.dz .dzb{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.dz .dzb .btn{white-space:normal;text-align:left;font-family:inherit;font-size:16px;line-height:1.25;padding:8px;min-height:52px;margin:0}.dz .dzb .btn b{font-family:'Press Start 2P',monospace;font-size:11px}
+.dz .dzb .dzA{background:#3a8bd9}.dz .dzb .dzB{background:#e07a5f;text-align:right}
+@media (max-height:520px){.dz .dzq{font-size:14px;min-height:30px;padding:4px}.dz canvas{height:40vh}.dz .dzb .btn{font-size:12px;min-height:36px;padding:4px}}
