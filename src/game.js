@@ -915,7 +915,7 @@ function onMsg(sub, d) {
   } else if (sub === "emo") { if (d.id !== myId && typeof d.e === "string" && EMOS.includes(d.e)) throwEmo(d.id, d.e);
   } else if (sub === "hi") { if (d.id !== myId) { setTimeout(() => { sendPresence(true); if (IS_PROF && voice.on) profVoicePresence(); }, Math.random() * 600); }
   } else if (sub === "leave") { delete others[d.id]; if (roster[d.id]) roster[d.id].seen = 0; renderPlayers(); profDirty = true; voiceDrop(d.id); }
-  else if (sub === "chat") { chatLog.push(d); if (chatLog.length > 300) chatLog.shift(); renderChat(); if (IS_PROF) profChat(d); else if (d.id !== myId && !sideOpen("chat")) { $("#bChat").classList.add("ping"); } }
+  else if (sub === "chat") { chatLog.push(d); if (chatLog.length > 300) chatLog.shift(); renderChat(); if (d.id !== myId && mentionsMe(d)) { toast(`📣 <b>${esc(d.name)}</b> te ha mencionado: ${esc(d.text.slice(0, 80))}`, 6000); try { sfx.coin(); } catch (e) {} $("#bChat") && $("#bChat").classList.add("ping"); } if (IS_PROF) profChat(d); else if (d.id !== myId && !sideOpen("chat")) { $("#bChat").classList.add("ping"); } }
   else if (sub === "dm") { if (d.to === DMID && d.from !== DMID) gotDM(d); }
   else if (sub === "ans") { if (IS_PROF) profAns(d); else if (d.kind !== "link" && d.id !== myId) { wallLive.push(d); if (wallLive.length > 500) wallLive.shift(); } }
   else if (sub === "cfg") { if (d.sheet && d.sheet !== SHEET_URL) { SHEET_URL = d.sheet; localStorage.setItem("nimolearn_sheet", SHEET_URL); } applyCfg(d); }
@@ -952,8 +952,8 @@ function chatSys(text, local) { const m = { sys: true, text, t: now(), scope: "a
 let chatScope = "all";
 function renderChat() {
   const box = $("#chatlog"); if (!box) return;
-  const list = chatLog.filter(m => IS_PROF || m.scope === "all" || m.sys || m.prof || m.world === world || m.id === myId).slice(-120);
-  box.innerHTML = list.map(m => m.sys ? `<div class="cm sys">${esc(m.text)}</div>` : `<div class="cm ${m.prof ? "prof" : ""} ${m.id === myId ? "mine" : ""}"><b>${esc(m.name)}</b>${m.group ? `<i>G${esc(m.group)}</i>` : ""}${m.scope !== "all" && m.world >= 0 ? `<i>📍${esc(m.world ? WBYID[m.world].name : "Aula")}</i>` : ""}<span>${esc(m.text)}</span></div>`).join("");
+  const list = chatLog.filter(m => IS_PROF || m.scope === "all" || m.sys || m.prof || m.world === world || m.id === myId || mentionsMe(m)).slice(-120);
+  box.innerHTML = list.map(m => m.sys ? `<div class="cm sys">${esc(m.text)}</div>` : `<div class="cm ${m.prof ? "prof" : ""} ${m.id === myId ? "mine" : ""} ${mentionsMe(m) ? "tome" : ""}"><b>${esc(m.name)}</b>${m.group ? `<i>G${esc(m.group)}</i>` : ""}${m.scope !== "all" && m.world >= 0 ? `<i>📍${esc(m.world ? WBYID[m.world].name : "Aula")}</i>` : ""}<span>${markMentions(m.text)}</span></div>`).join("");
   box.scrollTop = box.scrollHeight;
 }
 $("#chatform") && ($("#chatform").onsubmit = e => { e.preventDefault(); const i = $("#chatin"); sendChat(i.value); i.value = ""; });
@@ -1220,6 +1220,28 @@ function openProfile() {
   $("#pfnew").onclick = () => { if (!sure) { sure = true; $("#pfnew").textContent = "⚠️ ¿Seguro? Pulsa otra vez para borrar y empezar"; return; } localStorage.removeItem(LS); location.reload(); };
 }
 $("#hudName") && ($("#hudName").style.cursor = "pointer", $("#hudName").title = "Cambiar mi personaje", $("#hudName").onclick = () => me && openProfile());
+// ---------- Menciones con @ en el chat ----------
+function mentionPool() { const L = Object.values(IS_PROF ? roster : others).filter(o => now() - (o.seen || 0) < 15000 && o.name).map(o => ({ name: o.name.replace(/^👨‍🏫 /, ""), group: o.group, world: o.world }));
+  if (!IS_PROF) L.push({ name: "Profe", group: "", world: -1 }); const seen = new Set(); return L.filter(x => !seen.has(x.name) && seen.add(x.name)); }
+function myNames() { return IS_PROF ? ["Profe"] : me ? [me.name, me.name.split(" ")[0]].concat(PLAYPROF ? ["Profe"] : []) : []; }
+function mentionsMe(m) { if (!m || !m.text || m.id === myId) return false; const t = m.text.toLowerCase(); return myNames().some(n => n && t.includes("@" + n.toLowerCase())); }
+function markMentions(text) { let h = esc(text); const names = mentionPool().map(x => x.name).concat(myNames()).filter(Boolean).sort((a, b) => b.length - a.length);
+  if (!names.length) return h; const alt = names.map(n => esc(n).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"); return h.replace(new RegExp("@(?:" + alt + ")(?![\\wáéíóúñ])", "gi"), mm => `<b class="ment">${mm}</b>`); }
+function mentionBox(inp) {
+  if (!inp) return; let box = null, items = [], sel = 0;
+  const close = () => { if (box) box.remove(); box = null; };
+  const at = () => { const v = inp.value.slice(0, inp.selectionStart); const m = v.match(/@([^@]{0,20})$/); return m && !/\s{2}/.test(m[1]) ? { q: m[1].toLowerCase(), start: v.length - m[0].length } : null; };
+  const pick = it => { const a = at(); if (!a) return; inp.value = inp.value.slice(0, a.start) + "@" + it.name + " " + inp.value.slice(inp.selectionStart); inp.focus(); close(); };
+  const show = () => { const a = at(); if (!a) return close(); items = mentionPool().filter(x => x.name.toLowerCase().startsWith(a.q) || x.name.toLowerCase().includes(" " + a.q)).slice(0, 8); if (!items.length) return close(); sel = Math.min(sel, items.length - 1);
+    if (!box) { box = document.createElement("div"); box.className = "mentbox"; document.body.appendChild(box); }
+    const r = inp.getBoundingClientRect(); box.style.left = r.left + "px"; box.style.bottom = (innerHeight - r.top + 4) + "px"; box.style.minWidth = Math.min(r.width, 260) + "px";
+    box.innerHTML = `<div class="mini">Mencionar a…</div>` + items.map((x, i) => `<div class="mi ${i === sel ? "on" : ""}" data-i="${i}">@${esc(x.name)} <small>${x.group ? "G" + esc(x.group) : ""}${x.world >= 0 ? " · " + esc(x.world ? WBYID[x.world].name : "Aula") : ""}</small></div>`).join("");
+    box.querySelectorAll(".mi").forEach(el => el.onmousedown = ev => { ev.preventDefault(); pick(items[+el.dataset.i]); }); };
+  inp.addEventListener("input", () => { sel = 0; show(); });
+  inp.addEventListener("keydown", e => { if (!box) return; if (e.key === "ArrowDown") { sel = (sel + 1) % items.length; show(); e.preventDefault(); } else if (e.key === "ArrowUp") { sel = (sel - 1 + items.length) % items.length; show(); e.preventDefault(); } else if (e.key === "Enter" || e.key === "Tab") { pick(items[sel]); e.preventDefault(); e.stopPropagation(); } else if (e.key === "Escape") close(); }, true);
+  inp.addEventListener("blur", () => setTimeout(close, 150));
+}
+mentionBox($("#chatin")); mentionBox($("#pchatin"));
 // ---------- Guía del tema (enlaces al campus) ----------
 function guideLinks(w) { const W = WBYID[w], L = [];
   if (CAMPUS.pdfs && CAMPUS.pdfs[w]) L.push(`<a class="btn" href="${CAMPUS.pdfs[w]}" target="_blank" rel="noopener">📄 Tema ${w} (descarga)</a>`);
