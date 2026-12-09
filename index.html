@@ -1567,7 +1567,7 @@ function render(t) {
   const m = getMap(world);
   cx.setTransform(S, 0, 0, S, 0, 0);
   drawMap(cx, m, t);
-  if (voice.on && !IS_PROF) { cx.save(); cx.beginPath(); cx.arc(player.px + 8, player.py + 8, VR * T, 0, Math.PI * 2); cx.fillStyle = "rgba(127,208,255,.10)"; cx.fill(); cx.setLineDash([4, 4]); cx.strokeStyle = "rgba(127,208,255,.7)"; cx.lineWidth = 1; cx.stroke(); cx.restore(); }
+  if (voice.on && !IS_PROF) { cx.save(); cx.beginPath(); cx.rect(player.px - VR * T, player.py - VR * T, (2 * VR + 1) * T, (2 * VR + 1) * T); cx.fillStyle = "rgba(127,208,255,.10)"; cx.fill(); cx.setLineDash([4, 4]); cx.strokeStyle = "rgba(127,208,255,.7)"; cx.lineWidth = 1; cx.stroke(); cx.restore(); }
   // entidades ordenadas por y
   const ents = [];
   m.npcs.forEach(n => ents.push({ y: n.y * T, f: () => drawNPC(cx, n, t) }));
@@ -2218,7 +2218,7 @@ async function voiceStart(cam) {
     voice.peer.on("open", () => { sendPresence(true); voiceSync(); if (IS_PROF) profVoicePresence(); });
     voice.peer.on("call", call => {
       if (!voice.on) { call.close(); return; }
-      if (!IS_PROF) { const o = Object.values(others).find(x => x.peer === call.peer); if (o && (o.world !== world || !(o.prof || vdist(o) <= VR + 2))) { call.close(); return; } }
+      if (!IS_PROF) { const o = Object.values(others).find(x => x.peer === call.peer); if (o && (o.world !== world || !(o.prof || vdist(o) <= VR + 1))) { call.close(); return; } }
       call.answer(voice.stream); hookCall(call, call.peer);
     });
     voice.peer.on("error", e => { if (String(e.type) === "unavailable-id") return; console.warn(e); });
@@ -2239,14 +2239,14 @@ function hookCall(call, pid) {
 function voiceRoomOf(o) { return o.world; }
 let profVoiceWorld = 0;
 function myVoiceRoom() { return IS_PROF ? profVoiceWorld : world; }
-const VR = 9; // radio de voz en casillas
-function vdist(o) { return Math.hypot(o.x - player.x, o.y - player.y); }
-function inEar(o) { if (IS_PROF || o.prof) return true; return vdist(o) <= (voice.calls[o.peer] ? VR + 1.5 : VR); }
+const VR = 1; // radio de voz en casillas (las 8 de alrededor)
+function vdist(o) { return Math.max(Math.abs(o.x - player.x), Math.abs(o.y - player.y)); }
+function inEar(o) { if (IS_PROF || o.prof) return true; return vdist(o) <= (voice.calls[o.peer] ? VR + 1 : VR); }
 function voiceSync() {
   if (!voice.on || !voice.peer || !voice.peer.open) return;
   const pool = Object.values(IS_PROF ? roster : others).concat(profPeer ? [profPeer] : []);
   const want = new Set(pool.filter(o => o.peer && o.media && now() - (o.seen || 0) < 15000 && voiceRoomOf(o) === myVoiceRoom() && inEar(o)).map(o => o.peer));
-  pool.forEach(o => { if (!o.peer) return; const v = document.querySelector(`#tiles [data-t="${CSS.escape(o.peer)}"] video`); if (v) v.volume = (IS_PROF || o.prof) ? 1 : Math.max(.15, Math.min(1, 1 - (vdist(o) - 2) / (VR - 1) * .85)); });
+  pool.forEach(o => { if (!o.peer) return; const v = document.querySelector(`#tiles [data-t="${CSS.escape(o.peer)}"] video`); if (v) v.volume = 1; });
   // llamar solo si mi id es "mayor" para no duplicar
   want.forEach(pid => { if (!voice.calls[pid] && voice.peerId > pid) { const c = voice.peer.call(pid, voice.stream); if (c) hookCall(c, pid); } });
   Object.keys(voice.calls).forEach(pid => { if (!want.has(pid)) { try { voice.calls[pid].close(); } catch (e) {} removeTile(pid); delete voice.calls[pid]; } });
@@ -2264,7 +2264,7 @@ function removeTile(id) { const t = document.querySelector(`#tiles [data-t="${CS
 function updateVoiceUI() {
   const st = $("#vstate"); if (!st) return;
   const room = myVoiceRoom();
-  st.innerHTML = IS_PROF ? (voice.on ? `En la sala de <b>${esc(room ? WBYID[room].name : "Aula Nimo")}</b>` : `Únete a la sala de un mundo.`) : voice.on ? `🎧 <b>Voz por cercanía activada</b> ${voice.cam ? "(con cámara)" : ""}. Oyes a quien esté dentro de tu círculo azul (${VR} casillas). Si te alejas, deja de oírse. Al profe se le oye en todo el mundo.` : `Activa la voz y acércate a alguien para hablar: se oye dentro de un radio de ${VR} casillas.`;
+  st.innerHTML = IS_PROF ? (voice.on ? `En la sala de <b>${esc(room ? WBYID[room].name : "Aula Nimo")}</b>` : `Únete a la sala de un mundo.`) : voice.on ? `🎧 <b>Voz por cercanía activada</b> ${voice.cam ? "(con cámara)" : ""}. Oyes a quien esté pegado a ti, en las casillas de tu recuadro azul. Si te alejas, deja de oírse. Al profe se le oye en todo el mundo.` : `Activa la voz y acércate a alguien para hablar: se oye a quien esté en las casillas de alrededor.`;
   const bv = $("#bVoice"); if (bv) { bv.textContent = voice.on ? "🎧 Voz: SÍ" : "🎧 Voz: NO"; bv.classList.toggle("ghost", !voice.on); }
   $("#vjoin").style.display = voice.on ? "none" : ""; $("#vjoincam").style.display = voice.on ? "none" : ""; $("#vleave").style.display = voice.on ? "" : "none";
   $("#vmute").style.display = voice.on ? "" : "none";
