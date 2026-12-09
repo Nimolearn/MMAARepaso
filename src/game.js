@@ -1244,10 +1244,11 @@ function mentionBox(inp) {
 mentionBox($("#chatin")); mentionBox($("#pchatin"));
 // ---------- Guía del tema (enlaces al campus) ----------
 function openGuide() {
-  const w = world && world <= 8 ? world : 0;
+  const w = world && world <= 8 ? world : 0, A = (u, t, c) => `<a class="btn ${c || ""}" href="${u}" target="_blank" rel="noopener">${t}</a>`;
   openModal(`<div class="chead"><span class="tag">Guía</span><h2>📖 Guía para repasar</h2></div><p class="mini">Se abre en otra pestaña. Necesitas tener la sesión del campus iniciada.</p>
-  <div class="glinks"><a class="btn" href="${CAMPUS.clases}" target="_blank" rel="noopener">🎥 Clases grabadas</a><a class="btn" href="supuesto-resuelto.pdf" target="_blank" rel="noopener">📝 Supuesto resuelto (PDF)</a><a class="btn" href="${CAMPUS.temas}" target="_blank" rel="noopener">📚 Todos los temas</a></div>
-  ${w ? `<div class="gcard"><h3>${esc(WBYID[w].name)}</h3><div class="glinks"><a class="btn" href="${CAMPUS.temas}" target="_blank" rel="noopener">📖 Leer el tema ${w} en el campus</a></div></div>` : ""}`);
+  <div class="glinks">${A(CAMPUS.clases, "🎥 Clases grabadas")}${A(CAMPUS.docs, "📁 Documentación")}${A("supuesto-resuelto.pdf", "📝 Supuesto resuelto (PDF)")}${A(CAMPUS.temas, "📚 Todos los temas")}</div>
+  ${w ? `<div class="gcard"><b>Estás en ${esc(WBYID[w].name)}</b><div class="glinks">${A(CAMPUS.temas, "📖 Leer el tema " + w + " en el campus")}</div></div>` : ""}
+  <h3>Temas</h3><div class="glinks">${[1, 2, 3, 4, 5, 6, 7, 8].map(n => A(CAMPUS.temas, `Tema ${n} · ${esc(WBYID[n].name)}`, n === w ? "" : "ghost")).join("")}</div>`);
 }
 $("#bGuide") && ($("#bGuide").onclick = openGuide);
 // ---------- Estados de ánimo y emojis ----------
