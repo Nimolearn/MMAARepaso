@@ -274,6 +274,7 @@ function render(t) {
   ents.push({ y: player.py, f: () => { if (has("aura")) { cx.fillStyle = `rgba(255,216,74,${.25 + Math.sin(t / 200) * .15})`; cx.fillRect(player.px - 2, player.py - 4, 20, 22); } const [mx, my] = bodyOff(myId, me.mood, t); const ex = exprOf(myId, me.mood); drawChar(cx, player.px + mx, player.py + my, ex && !player.moving ? "down" : player.dir, player.moving ? Math.floor(t / 120) : 0, Object.assign({}, lookOf(me), { expr: ex })); moodBadge(cx, player.px, player.py, me.mood, t); emoFloat(cx, myId, player.px, player.py); nameTag(cx, player.px, player.py, me.name, "#9bf6ff"); } });
   ents.sort((a, b) => a.y - b.y).forEach(e => e.f());
   drawFoes(cx, t);
+  drawDeskTags(cx);
   if (m.theme === THEMES.cave) { const g = cx.createRadialGradient(player.px + 8, player.py + 8, 20, player.px + 8, player.py + 8, 110); g.addColorStop(0, "rgba(10,6,20,0)"); g.addColorStop(1, "rgba(10,6,20,.72)"); cx.fillStyle = g; cx.fillRect(0, 0, MW * T, MH * T); }
 }
 
@@ -1293,6 +1294,13 @@ function drawDeskTile(c, x, y, key) {
   if (it.has("taza")) { R(c, "#fff", P + 11, Q + 4, 2, 2); }
   if (it.has("cascos")) { R(c, O, P + 1, Q + 6, 3, 1); R(c, O, P + 1, Q + 7, 1, 1); R(c, O, P + 3, Q + 7, 1, 1); }
   if (it.has("trofeo")) { R(c, "#ffd84a", P + 9, Q - 2, 3, 3); R(c, "#ffd84a", P + 10, Q + 1, 1, 2); }
+}
+function drawDeskTags(c) {
+  for (const k in desks) {
+    const d = desks[k]; if (!d || !d.id) continue; const [w, x, y] = k.split("-").map(Number); if (w !== world) continue;
+    const mine = d.id === myId, near = Math.abs(player.x - x) <= 2 && Math.abs(player.y - y) <= 2;
+    if (near || mine) nameTag(c, x * T, y * T - 4, mine ? "🪑 Tu estudio" : `📚 Estudio de: ${d.name}`, mine ? "#9bf6ff" : "#ffd84a");
+  }
 }
 function deskKey(wid, x, y) { return `${wid}-${x}-${y}`; }
 function openDesk(wid, x, y) {
