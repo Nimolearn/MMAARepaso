@@ -2249,6 +2249,7 @@ function voiceSync() {
   pool.forEach(o => { if (!o.peer) return; const v = document.querySelector(`#tiles [data-t="${CSS.escape(o.peer)}"] video`); if (v) v.volume = 1; });
   // llamar solo si mi id es "mayor" para no duplicar
   want.forEach(pid => { if (!voice.calls[pid] && voice.peerId > pid) { const c = voice.peer.call(pid, voice.stream); if (c) hookCall(c, pid); } });
+  const bv = $("#bVoice"); if (bv && voice.on) { const names = Object.keys(voice.calls).map(pid => { const o = pool.find(x => x.peer === pid); return o ? o.name.split(" ")[0] : "?"; }); bv.textContent = names.length ? "🔊 Hablando con " + names.join(", ") : "🎧 Voz: SÍ (acércate a alguien)"; }
   Object.keys(voice.calls).forEach(pid => { if (!want.has(pid)) { try { voice.calls[pid].close(); } catch (e) {} removeTile(pid); delete voice.calls[pid]; } });
 }
 let profPeer = null; // presencia de voz del profe
