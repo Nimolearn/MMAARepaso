@@ -1371,7 +1371,7 @@ if (Q.has("profe")) document.querySelectorAll("#game #chatlog, #game #tiles, #ga
 const SALA = (Q.get("sala") || "repaso-final").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30) || "repaso-final";
 const IS_PROF = Q.has("profe");
 const PLAYPROF = !IS_PROF && Q.has("jugarprofe");
-const BUILD = "NLB1796834979";
+const BUILD = "NLB1796835631";
 // Si hay una versión nueva publicada, avisar para recargar (evita versiones viejas en caché)
 setInterval(async () => { if (location.protocol !== "https:") return; try { const t = await fetch(location.pathname + "?nocache=" + Date.now(), { cache: "no-store" }).then(r => r.text()); const m = t.match(/NLB(\d{9,})/); if (m && "NLB" + m[1] !== BUILD && !document.querySelector("#upd")) { document.body.insertAdjacentHTML("beforeend", `<div id="upd" style="position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:70;background:#ffd84a;border:3px solid #22202b;padding:8px 12px;font-family:monospace;box-shadow:4px 4px 0 #22202b">✨ Hay una versión nueva del juego <button class="btn sm" onclick="location.reload()">Actualizar</button></div>`); } } catch (e) {} }, 60000);
 const PROF_PIN = "nimo2026";
@@ -2122,7 +2122,10 @@ function openAdmin(sel) {
   ${c.fb != null ? `<label class="lab">Feedback / explicación final</label><textarea id="af" rows="2">${esc(c.fb)}</textarea>` : ""}
   ${!opts && c.prompt == null && c.modelo == null ? `<p class="mini">Este tipo de reto (${c.type}) tiene una estructura especial: aquí puedes cambiar el título, el texto y el feedback.</p>` : ""}
   <div class="pb2"><button class="btn" id="asave">💾 Guardar y publicar</button> <button class="btn ghost" id="areset">↩️ Volver al original</button></div>
-  <hr><h3>📌 Aviso fijo para todo el alumnado</h3><p class="mini">Aparece a cada estudiante al entrar (una vez).</p><input id="anotice" value="${esc(CFG.settings.notice || "")}" placeholder="Ej.: A las 18:30 nos vemos todos en el Aula para el jefe final"><button class="btn sm" id="anoticeb">Publicar aviso</button>`, "wide");
+  <hr><h3>📌 Aviso fijo para todo el alumnado</h3><p class="mini">Aparece a cada estudiante al entrar (una vez).</p><input id="anotice" value="${esc(CFG.settings.notice || "")}" placeholder="Ej.: A las 18:30 nos vemos todos en el Aula para el jefe final"><button class="btn sm" id="anoticeb">Publicar aviso</button>
+  <hr><h3>💬 Pedir cambios a Claude</h3><p class="mini">Escribe aquí lo que quieres cambiar o añadir al juego (como me lo dirías por el chat). Claude revisa el buzón cada hora, lo hace, lo publica y te responde aquí debajo. Recarga el juego para ver los cambios.</p>
+  <textarea id="apet" rows="3" placeholder="Ej.: Añade una pregunta más en el Bosque sobre la evaluación entre iguales"></textarea><button class="btn sm" id="apetb">📨 Enviar petición</button>
+  <div id="apetl" class="mini">Cargando peticiones…</div>`, "wide");
   $("#aw").onchange = () => openAdmin($("#aw").value + "|");
   $("#ac").onchange = () => openAdmin(wid + "|" + $("#ac").value);
   $("#asave").onclick = () => {
@@ -2133,6 +2136,23 @@ function openAdmin(sel) {
   };
   $("#areset").onclick = () => { delete CFG.edits[chId]; const c2 = chById(chId); Object.keys(c2).forEach(k => delete c2[k]); Object.assign(c2, JSON.parse(JSON.stringify(ORIG[chId]))); pubCfg(); toast("Reto restaurado (el alumnado lo verá al recargar)"); openAdmin(wid + "|" + chId); };
   $("#anoticeb").onclick = () => { CFG.settings.notice = $("#anotice").value.trim(); pubCfg(); toast("📌 Aviso publicado"); };
+  $("#apetb").onclick = () => {
+    const t = $("#apet").value.trim(); if (t.length < 3) { toast("Escribe la petición"); return; }
+    const id = "pet-" + Date.now().toString(36), mine = JSON.parse(localStorage.getItem("nimolearn_pets") || "[]");
+    try { fetch(SHEET_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ name: "Profe", group: "", worldName: "Admin", title: "Petición a Claude", ok: null, tries: "", text: t, sala: "__peticiones__", id }) }).catch(() => {}); } catch (e) {}
+    mine.unshift({ id, text: t, t: Date.now() }); localStorage.setItem("nimolearn_pets", JSON.stringify(mine.slice(0, 50)));
+    $("#apet").value = ""; toast("📨 Petición enviada. Claude la verá en la próxima revisión (cada hora)."); loadPets();
+  };
+  loadPets();
+}
+async function loadPets() {
+  const box = $("#apetl"); if (!box) return;
+  const mine = JSON.parse(localStorage.getItem("nimolearn_pets") || "[]"); let st = {};
+  try { const r = await fetch("peticiones.json?t=" + Date.now(), { cache: "no-store" }); if (r.ok) (await r.json()).forEach(x => st[x.id] = x); } catch (e) {}
+  const ids = new Set(mine.map(x => x.id)); Object.values(st).forEach(x => { if (!ids.has(x.id)) mine.push({ id: x.id, text: x.text, t: x.t || 0 }); });
+  if (!mine.length) { box.innerHTML = "Aún no has enviado peticiones."; return; }
+  const lab = { hecho: "✅ Hecho", "en curso": "🛠️ En curso", duda: "❓ Claude tiene una duda", rechazado: "⛔ No se puede" };
+  box.innerHTML = mine.sort((a, b) => b.t - a.t).slice(0, 20).map(p => { const s = st[p.id]; return `<div class="aopt"><b>${s ? lab[s.estado] || esc(s.estado) : "⏳ Pendiente"}</b> · ${esc(p.text)}${s && s.respuesta ? `<br><i>🤖 ${esc(s.respuesta)}</i>` : ""}</div>`; }).join("");
 }
 $("#padmin") && ($("#padmin").onclick = () => openAdmin());
 if (IS_PROF) applyCfg(CFG);
