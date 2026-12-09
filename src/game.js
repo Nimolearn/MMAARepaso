@@ -416,7 +416,7 @@ function finish(ch, ok, tries, text, coins) {
   const first = !me.done[ch.id];
   const before = crystals(me);
   me.done[ch.id] = { ok, tries, at: now() }; save();
-  sendAnswer(ch, ok, tries, text);
+  sendAnswer(ch, ok, tries, text && !["abierta", "caso", "recurso"].includes(ch.type) ? "Eligió: " + text : text);
   if (first) { addCoins(coins, "por «" + ch.title + "»"); sfx.ok(); const pp = petOf(); if (pp && pp.power === "coins") addCoins(5, "que ha encontrado " + pp.name, true); if (pp && pp.power === "heal" && me.lives < maxLives()) { me.lives++; save(); toast("🔥 " + pp.name + " te cura +1 ❤️"); } }
   const after = crystals(me);
   const nw = after.find(x => !before.includes(x));
@@ -793,12 +793,13 @@ if (IS_PROF) applyCfg(CFG);
 
 // ---------- Muro de respuestas ----------
 async function openWall(filterCh) {
-  openModal(`<div class="chead"><span class="tag">Muro de respuestas</span><h2>📜 Lo que ha respondido la clase</h2></div><div class="pf"><select id="wsel"><option value="">Todos los mundos</option>${ALL.map(w => `<option value="${w.id}">${w.id}. ${esc(w.name)}</option>`).join("")}</select><input id="wq" placeholder="Buscar reto o nombre" value="${esc(filterCh || "")}"></div><div id="wlist"><p class="mini">Cargando...</p></div>`, "wide");
+  openModal(`<div class="chead"><span class="tag">Muro de respuestas</span><h2>📜 Lo que ha respondido la clase</h2></div><p class="mini">Aquí salen las respuestas <b>escritas</b> de toda la clase (preguntas abiertas y casos), para que leas cómo lo han resuelto tus compañeros.</p><div class="pf"><select id="wsel"><option value="">Todos los mundos</option>${ALL.map(w => `<option value="${w.id}">${w.id}. ${esc(w.name)}</option>`).join("")}</select><input id="wq" placeholder="Buscar reto o nombre" value="${esc(filterCh || "")}"></div><div id="wlist"><p class="mini">Cargando...</p></div>`, "wide");
   let rows = wallLive.map(a => ({ t: a.t, name: a.name, group: a.group, world: a.world ? WBYID[a.world].name : "Aula", title: a.title, ok: a.ok === true ? "Sí" : a.ok === false ? "No" : "", text: a.text }));
   if (SHEET_URL) { try { const r = await fetch(SHEET_URL + (SHEET_URL.includes("?") ? "&" : "?") + "sala=" + encodeURIComponent(SALA)); const j = await r.json(); if (Array.isArray(j)) { const seen = new Set(j.map(x => x.name + "|" + x.title)); rows = j.concat(rows.filter(x => !seen.has(x.name + "|" + x.title))); } } catch (e) {} }
   const draw = () => {
     const ws = $("#wsel").value, q = ($("#wq").value || "").toLowerCase(), wn = ws ? WBYID[+ws].name : "";
-    const list = rows.filter(r => r.text && String(r.text).length > 20 && (!wn || r.world === wn) && (!q || (r.title + " " + r.name).toLowerCase().includes(q))).slice(-150).reverse();
+    const OPEN = new Set(); ALL.forEach(w => (w.challenges || []).forEach(c => { if (["abierta", "caso", "recurso"].includes(c.type)) OPEN.add(c.title); }));
+    const list = rows.filter(r => r.text && String(r.text).length > 20 && OPEN.has(r.title) && (!wn || r.world === wn) && (!q || (r.title + " " + r.name).toLowerCase().includes(q))).slice(-150).reverse();
     $("#wlist").innerHTML = list.map(r => `<div class="pa"><div><b>${esc(r.name)}</b> <i>G${esc(r.group)}</i> · ${esc(r.world)} · <u>${esc(r.title)}</u></div><pre>${esc(r.text)}</pre></div>`).join("") || `<p class="mini">Aún no hay respuestas escritas aquí. ¡Sé la primera persona!</p>`;
   };
   $("#wsel").onchange = draw; $("#wq").oninput = draw; draw();
