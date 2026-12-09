@@ -724,6 +724,7 @@ function gotDM(d) {
 $("#dmx").onclick = () => { $("#dm").classList.add("hide"); };
 $("#dmform").onsubmit = e => { e.preventDefault(); e.stopPropagation(); const v = $("#dmin").value.trim(); if (!v || !dmWith) return; const d = { from: DMID, fromName: IS_PROF ? "👨‍🏫 Profe" : (PLAYPROF ? "👨‍🏫 " : "") + me.name, to: dmWith.id, toName: dmWith.name, text: v.slice(0, 300), t: now() }; pub("dm", d); (dms[dmWith.id] = dms[dmWith.id] || []).push(d); $("#dmin").value = ""; renderDM(); };
 $("#dmin").addEventListener("keydown", e => e.stopPropagation());
+$("#bMic") && ($("#bMic").onclick = () => { const a = voice.stream && voice.stream.getAudioTracks()[0]; if (!a) return; a.enabled = !a.enabled; updateVoiceUI(); });
 $("#bVoice") && ($("#bVoice").onclick = () => { if (voice.on) voiceStop(); else voiceStart(false); });
 
 // ---------- Admin: el profe edita el juego sin tocar código ----------
@@ -979,7 +980,8 @@ function inEar(o) { if (IS_PROF || o.prof) return true; return vdist(o) <= (voic
 function voiceSync() {
   if (!voice.on || !voice.peer || !voice.peer.open) return;
   const pool = Object.values(IS_PROF ? roster : others).concat(profPeer ? [profPeer] : []);
-  const want = new Set(pool.filter(o => o.peer && o.media && now() - (o.seen || 0) < 15000 && voiceRoomOf(o) === myVoiceRoom() && inEar(o)).map(o => o.peer));
+  const profPlaying = !IS_PROF && pool.some(o => o.id === "profe-juega" && o.media && now() - (o.seen || 0) < 15000);
+  const want = new Set(pool.filter(o => o.peer && o.media && !(profPlaying && o.id === "profe") && now() - (o.seen || 0) < 15000 && voiceRoomOf(o) === myVoiceRoom() && inEar(o)).map(o => o.peer));
   pool.forEach(o => { if (!o.peer) return; const v = document.querySelector(`#tiles [data-t="${CSS.escape(o.peer)}"] video`); if (v) v.volume = 1; });
   // llamar solo si mi id es "mayor" para no duplicar
   want.forEach(pid => { if (!voice.calls[pid] && voice.peerId > pid) { const c = voice.peer.call(pid, voice.stream); if (c) hookCall(c, pid); } });
@@ -1000,6 +1002,7 @@ function updateVoiceUI() {
   const st = $("#vstate"); if (!st) return;
   const room = myVoiceRoom();
   st.innerHTML = IS_PROF ? (voice.on ? `En la sala de <b>${esc(room ? WBYID[room].name : "Aula Nimo")}</b>` : `Únete a la sala de un mundo.`) : voice.on ? `🎧 <b>Voz por cercanía activada</b> ${voice.cam ? "(con cámara)" : ""}. Oyes a quien esté pegado a ti, en las casillas de tu recuadro azul. Si te alejas, deja de oírse. Al profe se le oye en todo el mundo.` : `Activa la voz y acércate a alguien para hablar: se oye a quien esté en las casillas de alrededor.`;
+  const bm = $("#bMic"); if (bm) { bm.style.display = voice.on ? "" : "none"; const a = voice.stream && voice.stream.getAudioTracks()[0]; bm.textContent = a && !a.enabled ? "🔇 Micro: NO" : "🎙️ Micro: SÍ"; }
   const bv = $("#bVoice"); if (bv) { bv.textContent = voice.on ? "🎧 Voz: SÍ" : "🎧 Voz: NO"; bv.classList.toggle("ghost", !voice.on); }
   $("#vjoin").style.display = voice.on ? "none" : ""; $("#vjoincam").style.display = voice.on ? "none" : ""; $("#vleave").style.display = voice.on ? "" : "none";
   $("#vmute").style.display = voice.on ? "" : "none";
