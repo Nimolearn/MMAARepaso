@@ -91,7 +91,44 @@ function drawChar(c, X, Y, dir, frame, look) {
   if (look.cape && dir !== "down") { R(c, "#1b1730", X + 2, Y + 9, 12, 6); R(c, look.cape, X + 3, Y + 10, 10, 4); }
   const bob = (frame % 2) ? -1 : 0;
   c.drawImage(cv, X, Y + bob - 1);
+  if (look.expr) drawExpr(c, X, Y + bob - 1, dir, look);
   drawHat(c, X, Y + bob - 1, dir, look);
+}
+// Caras y gestos (emojis y estados de ánimo). Rejilla 16x16: ojos filas 6-7 (cols 4-5 y 10-11), boca fila 8, manos fila 11-12
+function drawExpr(c, X, Y, dir, L) {
+  const e = L.expr, O = "#1b1730", S = L.tone, t = performance.now(), P = (x, y, w, h, col) => R(c, col, X + x, Y + y, w || 1, h || 1);
+  const front = dir === "down";
+  const eyes = (kind) => { if (!front) return; P(4, 6, 2, 2, S); P(10, 6, 2, 2, S);
+    if (kind === "happy") { P(4, 7, 1, 1, O); P(5, 6, 1, 1, O); P(6, 7, 1, 1, O); P(9, 7, 1, 1, O); P(10, 6, 1, 1, O); P(11, 7, 1, 1, O); }
+    else if (kind === "closed") { P(4, 6, 1, 1, O); P(5, 7, 1, 1, O); P(11, 6, 1, 1, O); P(10, 7, 1, 1, O); }
+    else if (kind === "wide") { P(3, 5, 3, 3, O); P(4, 6, 1, 1, "#fff"); P(10, 5, 3, 3, O); P(11, 6, 1, 1, "#fff"); }
+    else if (kind === "angry") { P(4, 5, 2, 1, O); P(3, 4, 1, 1, O); P(10, 5, 2, 1, O); P(12, 4, 1, 1, O); P(4, 7, 2, 1, O); P(10, 7, 2, 1, O); }
+    else if (kind === "sad") { P(4, 6, 1, 1, O); P(5, 5, 1, 1, O); P(11, 6, 1, 1, O); P(10, 5, 1, 1, O); P(4, 7, 2, 1, O); P(10, 7, 2, 1, O); }
+    else if (kind === "up") { P(4, 6, 2, 1, O); P(10, 6, 2, 1, O); P(5, 6, 1, 1, "#fff"); P(11, 6, 1, 1, "#fff"); }
+  };
+  const mouth = (kind) => { if (!front) return;
+    if (kind === "smile") { P(6, 8, 1, 1, O); P(7, 9, 2, 1, O); P(9, 8, 1, 1, O); }
+    else if (kind === "open") { P(6, 8, 4, 2, O); P(7, 9, 2, 1, "#e0505a"); }
+    else if (kind === "o") { P(7, 8, 2, 2, O); }
+    else if (kind === "frown") { P(6, 9, 1, 1, O); P(7, 8, 2, 1, O); P(9, 9, 1, 1, O); }
+    else if (kind === "flat") { P(6, 9, 4, 1, O); }
+  };
+  const blush = () => { if (front) { P(3, 8, 2, 1, "#ff7a8a"); P(11, 8, 2, 1, "#ff7a8a"); } };
+  const hand = (x, y) => { P(x - 1, y - 1, 4, 4, O); P(x, y, 2, 2, S); };
+  if (e === "love") { eyes("happy"); mouth("smile"); blush(); const b = Math.sin(t / 150) * 1.5; c.save(); c.font = "8px sans-serif"; c.fillText("❤", X + 12, Y - 1 + b); c.restore(); }
+  else if (e === "laugh") { eyes("closed"); mouth("open"); blush(); if (front && Math.floor(t / 300) % 2) { P(2, 7, 1, 2, "#7fd0ff"); P(13, 7, 1, 2, "#7fd0ff"); } }
+  else if (e === "clap") { eyes("happy"); mouth("smile"); const g = Math.floor(t / 110) % 2; hand(g ? 6 : 4, 10); hand(g ? 8 : 10, 10); if (g) { P(7, 8, 2, 1, "#ffd84a"); } }
+  else if (e === "party") { eyes("happy"); mouth("open"); const cols = ["#ffd84a", "#e86ab0", "#7fd0ff", "#7be07b", "#ff8a3a"]; for (let i = 0; i < 9; i++) { const a = (t / 400 + i * 0.7) % 1; P(((i * 37) % 22) - 3, -6 + a * 22, 1, 2, cols[i % 5]); } hand(1, 2); hand(13, 2); }
+  else if (e === "wow") { eyes("wide"); mouth("o"); }
+  else if (e === "think") { eyes("up"); mouth("flat"); hand(9, 8); }
+  else if (e === "hands") { eyes("happy"); mouth("open"); const u = Math.floor(t / 200) % 2; hand(0, 1 - u); hand(14, 1 - u); }
+  else if (e === "thumb") { eyes("happy"); mouth("smile"); hand(14, 7); P(14, 4, 2, 3, O); P(14, 5, 1, 2, S); }
+  else if (e === "fire") { eyes("angry"); mouth("smile"); }
+  else if (e === "idea") { eyes("wide"); mouth("smile"); }
+  else if (e === "happy") { eyes("happy"); mouth("smile"); }
+  else if (e === "excited") { eyes("happy"); mouth("open"); blush(); }
+  else if (e === "angry") { eyes("angry"); mouth("frown"); if (front) { c.save(); c.globalAlpha = .25 + Math.sin(t / 120) * .1; P(3, 3, 10, 7, "#ff2a2a"); c.restore(); } }
+  else if (e === "sad") { eyes("sad"); mouth("frown"); if (front) { const d = (t / 900) % 1; P(4, 8 + d * 6, 1, 2, "#5ab0ff"); } }
 }
 // Sombreros ajustados a la cabeza nueva (x 1-14, y 0-9)
 function drawHat(c, X, hy, dir, L) {

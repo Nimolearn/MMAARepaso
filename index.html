@@ -278,7 +278,7 @@ body.prof #rotate{display:none!important}
       <div class="pane p-chat">
         <div class="scopes"><button class="on" data-scope="all">Todos</button><button data-scope="world">Mi mundo</button></div>
         <div id="chatlog"></div>
-        <form id="chatform"><input id="chatin" maxlength="400" placeholder="Hola, ¿dónde estáis? Me voy con vosotros..."><button class="btn sm">➤</button></form>
+        <form id="chatform"><input id="chatin" maxlength="400" placeholder="Escribe un mensaje..."><button class="btn sm">➤</button></form>
       </div>
       <div class="pane p-players"><div id="plist"></div><p class="mini">🙌 = dar las gracias a quien te ayude (+10 🪙 para esa persona).</p></div>
       <div class="pane p-voice">
@@ -1267,7 +1267,44 @@ function drawChar(c, X, Y, dir, frame, look) {
   if (look.cape && dir !== "down") { R(c, "#1b1730", X + 2, Y + 9, 12, 6); R(c, look.cape, X + 3, Y + 10, 10, 4); }
   const bob = (frame % 2) ? -1 : 0;
   c.drawImage(cv, X, Y + bob - 1);
+  if (look.expr) drawExpr(c, X, Y + bob - 1, dir, look);
   drawHat(c, X, Y + bob - 1, dir, look);
+}
+// Caras y gestos (emojis y estados de ánimo). Rejilla 16x16: ojos filas 6-7 (cols 4-5 y 10-11), boca fila 8, manos fila 11-12
+function drawExpr(c, X, Y, dir, L) {
+  const e = L.expr, O = "#1b1730", S = L.tone, t = performance.now(), P = (x, y, w, h, col) => R(c, col, X + x, Y + y, w || 1, h || 1);
+  const front = dir === "down";
+  const eyes = (kind) => { if (!front) return; P(4, 6, 2, 2, S); P(10, 6, 2, 2, S);
+    if (kind === "happy") { P(4, 7, 1, 1, O); P(5, 6, 1, 1, O); P(6, 7, 1, 1, O); P(9, 7, 1, 1, O); P(10, 6, 1, 1, O); P(11, 7, 1, 1, O); }
+    else if (kind === "closed") { P(4, 6, 1, 1, O); P(5, 7, 1, 1, O); P(11, 6, 1, 1, O); P(10, 7, 1, 1, O); }
+    else if (kind === "wide") { P(3, 5, 3, 3, O); P(4, 6, 1, 1, "#fff"); P(10, 5, 3, 3, O); P(11, 6, 1, 1, "#fff"); }
+    else if (kind === "angry") { P(4, 5, 2, 1, O); P(3, 4, 1, 1, O); P(10, 5, 2, 1, O); P(12, 4, 1, 1, O); P(4, 7, 2, 1, O); P(10, 7, 2, 1, O); }
+    else if (kind === "sad") { P(4, 6, 1, 1, O); P(5, 5, 1, 1, O); P(11, 6, 1, 1, O); P(10, 5, 1, 1, O); P(4, 7, 2, 1, O); P(10, 7, 2, 1, O); }
+    else if (kind === "up") { P(4, 6, 2, 1, O); P(10, 6, 2, 1, O); P(5, 6, 1, 1, "#fff"); P(11, 6, 1, 1, "#fff"); }
+  };
+  const mouth = (kind) => { if (!front) return;
+    if (kind === "smile") { P(6, 8, 1, 1, O); P(7, 9, 2, 1, O); P(9, 8, 1, 1, O); }
+    else if (kind === "open") { P(6, 8, 4, 2, O); P(7, 9, 2, 1, "#e0505a"); }
+    else if (kind === "o") { P(7, 8, 2, 2, O); }
+    else if (kind === "frown") { P(6, 9, 1, 1, O); P(7, 8, 2, 1, O); P(9, 9, 1, 1, O); }
+    else if (kind === "flat") { P(6, 9, 4, 1, O); }
+  };
+  const blush = () => { if (front) { P(3, 8, 2, 1, "#ff7a8a"); P(11, 8, 2, 1, "#ff7a8a"); } };
+  const hand = (x, y) => { P(x - 1, y - 1, 4, 4, O); P(x, y, 2, 2, S); };
+  if (e === "love") { eyes("happy"); mouth("smile"); blush(); const b = Math.sin(t / 150) * 1.5; c.save(); c.font = "8px sans-serif"; c.fillText("❤", X + 12, Y - 1 + b); c.restore(); }
+  else if (e === "laugh") { eyes("closed"); mouth("open"); blush(); if (front && Math.floor(t / 300) % 2) { P(2, 7, 1, 2, "#7fd0ff"); P(13, 7, 1, 2, "#7fd0ff"); } }
+  else if (e === "clap") { eyes("happy"); mouth("smile"); const g = Math.floor(t / 110) % 2; hand(g ? 6 : 4, 10); hand(g ? 8 : 10, 10); if (g) { P(7, 8, 2, 1, "#ffd84a"); } }
+  else if (e === "party") { eyes("happy"); mouth("open"); const cols = ["#ffd84a", "#e86ab0", "#7fd0ff", "#7be07b", "#ff8a3a"]; for (let i = 0; i < 9; i++) { const a = (t / 400 + i * 0.7) % 1; P(((i * 37) % 22) - 3, -6 + a * 22, 1, 2, cols[i % 5]); } hand(1, 2); hand(13, 2); }
+  else if (e === "wow") { eyes("wide"); mouth("o"); }
+  else if (e === "think") { eyes("up"); mouth("flat"); hand(9, 8); }
+  else if (e === "hands") { eyes("happy"); mouth("open"); const u = Math.floor(t / 200) % 2; hand(0, 1 - u); hand(14, 1 - u); }
+  else if (e === "thumb") { eyes("happy"); mouth("smile"); hand(14, 7); P(14, 4, 2, 3, O); P(14, 5, 1, 2, S); }
+  else if (e === "fire") { eyes("angry"); mouth("smile"); }
+  else if (e === "idea") { eyes("wide"); mouth("smile"); }
+  else if (e === "happy") { eyes("happy"); mouth("smile"); }
+  else if (e === "excited") { eyes("happy"); mouth("open"); blush(); }
+  else if (e === "angry") { eyes("angry"); mouth("frown"); if (front) { c.save(); c.globalAlpha = .25 + Math.sin(t / 120) * .1; P(3, 3, 10, 7, "#ff2a2a"); c.restore(); } }
+  else if (e === "sad") { eyes("sad"); mouth("frown"); if (front) { const d = (t / 900) % 1; P(4, 8 + d * 6, 1, 2, "#5ab0ff"); } }
 }
 // Sombreros ajustados a la cabeza nueva (x 1-14, y 0-9)
 function drawHat(c, X, hy, dir, L) {
@@ -1382,7 +1419,7 @@ if (Q.has("profe")) document.querySelectorAll("#game #chatlog, #game #tiles, #ga
 const SALA = (Q.get("sala") || "repaso-final").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30) || "repaso-final";
 const IS_PROF = Q.has("profe");
 const PLAYPROF = !IS_PROF && Q.has("jugarprofe");
-const BUILD = "NLB1796837816";
+const BUILD = "NLB1796838179";
 // Si hay una versión nueva publicada, avisar para recargar (evita versiones viejas en caché)
 setInterval(async () => { if (location.protocol !== "https:") return; try { const t = await fetch(location.pathname + "?nocache=" + Date.now(), { cache: "no-store" }).then(r => r.text()); const m = t.match(/NLB(\d{9,})/); if (m && "NLB" + m[1] !== BUILD && !document.querySelector("#upd")) { document.body.insertAdjacentHTML("beforeend", `<div id="upd" style="position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:70;background:#ffd84a;border:3px solid #22202b;padding:8px 12px;font-family:monospace;box-shadow:4px 4px 0 #22202b">✨ Hay una versión nueva del juego <button class="btn sm" onclick="location.reload()">Actualizar</button></div>`); } } catch (e) {} }, 60000);
 const PROF_PIN = "nimo2026";
@@ -1615,7 +1652,7 @@ function drawNPC(c, n, t) {
   if (!me.done[ch.id]) bubble(c, X, Y, "!", t); else { R(c, "#2fb36a", X + 11, Y - 4, 6, 6); R(c, "#fff", X + 12, Y - 2, 1, 1); R(c, "#fff", X + 13, Y - 1, 1, 1); R(c, "#fff", X + 14, Y - 3, 1, 2); }
 }
 function drawFox(c, X, Y, t) { const b = Math.floor(t / 400) % 2; R(c, "rgba(0,0,0,.2)", X + 2, Y + 14, 12, 2); if (FOX.complete) c.drawImage(FOX, X, Y - 1 - b, 16, 16); }
-function bubble(c, X, Y, s, t) { const b = Math.floor(t / 300) % 2; R(c, OUT, X + 10, Y - 7 - b, 7, 8); R(c, "#ffffff", X + 11, Y - 6 - b, 5, 6); c.fillStyle = s === "!" ? "#e63946" : s === "$" ? "#2a9d8f" : "#3a5bd9"; if (s === "!") { c.fillRect(X + 13, Y - 5 - b, 1, 3); c.fillRect(X + 13, Y - 1 - b, 1, 1); } else if (s === "?") { c.fillRect(X + 12, Y - 5 - b, 3, 1); c.fillRect(X + 14, Y - 4 - b, 1, 1); c.fillRect(X + 13, Y - 3 - b, 1, 1); c.fillRect(X + 13, Y - 1 - b, 1, 1); } else { c.fillRect(X + 12, Y - 5 - b, 3, 1); c.fillRect(X + 12, Y - 4 - b, 1, 1); c.fillRect(X + 12, Y - 3 - b, 3, 1); c.fillRect(X + 14, Y - 2 - b, 1, 1); c.fillRect(X + 12, Y - 1 - b, 3, 1); } }
+function bubble(c, X, Y, s, t) { const b = Math.floor(t / 300) % 2; R(c, OUT, X + 10, Y - 7 - b, 7, 8); R(c, "#ffffff", X + 11, Y - 6 - b, 5, 6); c.fillStyle = s === "!" ? "#e63946" : s === "$" ? "#2a9d8f" : "#3a5bd9"; if (s === "!") { c.fillRect(X + 13, Y - 5 - b, 1, 3); c.fillRect(X + 13, Y - 1 - b, 1, 1); } else if (s === "$") { c.fillStyle = "#c98a1a"; c.fillRect(X + 12, Y - 6 - b, 3, 6); c.fillRect(X + 11, Y - 5 - b, 5, 4); c.fillStyle = "#ffd84a"; c.fillRect(X + 12, Y - 5 - b, 3, 4); c.fillStyle = "#fff6b0"; c.fillRect(X + 12, Y - 5 - b, 1, 2); c.fillStyle = "#c98a1a"; c.fillRect(X + 13, Y - 4 - b, 1, 2); } else if (s === "?") { c.fillRect(X + 12, Y - 5 - b, 3, 1); c.fillRect(X + 14, Y - 4 - b, 1, 1); c.fillRect(X + 13, Y - 3 - b, 1, 1); c.fillRect(X + 13, Y - 1 - b, 1, 1); } else { c.fillRect(X + 12, Y - 5 - b, 3, 1); c.fillRect(X + 12, Y - 4 - b, 1, 1); c.fillRect(X + 12, Y - 3 - b, 3, 1); c.fillRect(X + 14, Y - 2 - b, 1, 1); c.fillRect(X + 12, Y - 1 - b, 3, 1); } }
 
 function nameTag(c, X, Y, txt, col) {
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.font = "bold 13px 'Press Start 2P', monospace"; c.font = "bold 14px VT323, monospace";
@@ -1632,9 +1669,9 @@ function render(t) {
   // entidades ordenadas por y
   const ents = [];
   m.npcs.forEach(n => ents.push({ y: n.y * T, f: () => drawNPC(cx, n, t) }));
-  Object.values(others).forEach(o => { if (o.world !== world || now() - o.seen > 15000) return; o.rx += (o.x * T - o.rx) * .25; o.ry += (o.y * T - o.ry) * .25; const mv = Math.abs(o.x * T - o.rx) + Math.abs(o.y * T - o.ry) > 1; if (o.pet) ents.push({ y: o.ry - 1, f: () => drawPet(cx, o.rx - 8, o.ry + 4, o.pet, t) }); ents.push({ y: o.ry, f: () => { const [mx, my] = moodOff(o.mood, t, o.id); drawChar(cx, o.rx + mx, o.ry + my, o.dir || "down", mv ? Math.floor(t / 120) : 0, lookOf(o)); moodBadge(cx, o.rx, o.ry, o.mood, t); emoFloat(cx, o.id, o.rx, o.ry); nameTag(cx, o.rx, o.ry, o.name + (o.peer && voice.calls[o.peer] ? " 🔊" : o.media ? " 🎙" : ""), "#ffe9a8"); } }); });
+  Object.values(others).forEach(o => { if (o.world !== world || now() - o.seen > 15000) return; o.rx += (o.x * T - o.rx) * .25; o.ry += (o.y * T - o.ry) * .25; const mv = Math.abs(o.x * T - o.rx) + Math.abs(o.y * T - o.ry) > 1; if (o.pet) ents.push({ y: o.ry - 1, f: () => drawPet(cx, o.rx - 8, o.ry + 4, o.pet, t) }); ents.push({ y: o.ry, f: () => { const [mx, my] = bodyOff(o.id, o.mood, t); const ex = exprOf(o.id, o.mood); drawChar(cx, o.rx + mx, o.ry + my, ex && !mv ? "down" : o.dir || "down", mv ? Math.floor(t / 120) : 0, Object.assign({}, lookOf(o), { expr: ex })); moodBadge(cx, o.rx, o.ry, o.mood, t); emoFloat(cx, o.id, o.rx, o.ry); nameTag(cx, o.rx, o.ry, o.name + (o.peer && voice.calls[o.peer] ? " 🔊" : o.media ? " 🎙" : ""), "#ffe9a8"); } }); });
   if (me.pet) { const pt = player.petPos || (player.petPos = { x: player.px, y: player.py }); const off = { up: [0, 10], down: [0, -10], left: [10, 0], right: [-10, 0] }[player.dir]; pt.x += (player.px + off[0] - pt.x) * .08; pt.y += (player.py + off[1] - pt.y) * .08; ents.push({ y: pt.y, f: () => drawPet(cx, pt.x + 2, pt.y + 4, me.pet, t) }); }
-  ents.push({ y: player.py, f: () => { if (has("aura")) { cx.fillStyle = `rgba(255,216,74,${.25 + Math.sin(t / 200) * .15})`; cx.fillRect(player.px - 2, player.py - 4, 20, 22); } const [mx, my] = moodOff(me.mood, t, myId); drawChar(cx, player.px + mx, player.py + my, player.dir, player.moving ? Math.floor(t / 120) : 0, lookOf(me)); moodBadge(cx, player.px, player.py, me.mood, t); emoFloat(cx, myId, player.px, player.py); nameTag(cx, player.px, player.py, me.name, "#9bf6ff"); } });
+  ents.push({ y: player.py, f: () => { if (has("aura")) { cx.fillStyle = `rgba(255,216,74,${.25 + Math.sin(t / 200) * .15})`; cx.fillRect(player.px - 2, player.py - 4, 20, 22); } const [mx, my] = bodyOff(myId, me.mood, t); const ex = exprOf(myId, me.mood); drawChar(cx, player.px + mx, player.py + my, ex && !player.moving ? "down" : player.dir, player.moving ? Math.floor(t / 120) : 0, Object.assign({}, lookOf(me), { expr: ex })); moodBadge(cx, player.px, player.py, me.mood, t); emoFloat(cx, myId, player.px, player.py); nameTag(cx, player.px, player.py, me.name, "#9bf6ff"); } });
   ents.sort((a, b) => a.y - b.y).forEach(e => e.f());
   if (m.theme === THEMES.cave) { const g = cx.createRadialGradient(player.px + 8, player.py + 8, 20, player.px + 8, player.py + 8, 110); g.addColorStop(0, "rgba(10,6,20,0)"); g.addColorStop(1, "rgba(10,6,20,.72)"); cx.fillStyle = g; cx.fillRect(0, 0, MW * T, MH * T); }
 }
@@ -2576,10 +2613,14 @@ function moodOff(m, t, id) {
   if (m === "triste") return [0, 1.5 + Math.sin(t / 700) * 1]; // hombros caídos, se encoge
   return [0, 0];
 }
-function moodBadge(c, x, y, m, t) { if (!MOODS[m]) return; c.save(); c.font = "12px sans-serif"; c.textAlign = "center"; const b = m === "contento" ? Math.sin(t / 150) * 2 : 0; c.fillText(m === "enfadado" ? "💢" : m === "triste" ? "💧" : MOODS[m], x + 17, y + 2 + b); c.restore(); }
+function moodBadge(c, x, y, m, t) { if (!MOODS[m]) return; c.save(); c.font = "14px sans-serif"; c.textAlign = "center"; const b = m === "contento" ? Math.sin(t / 150) * 2 : 0; c.fillText(m === "enfadado" ? "💢" : m === "triste" ? "💧" : MOODS[m], x + 17, y + 2 + b); c.restore(); }
 const floats = [];
+const EXPR = { "👍": "thumb", "❤️": "love", "😂": "laugh", "👏": "clap", "🎉": "party", "😮": "wow", "🤔": "think", "🙌": "hands", "🔥": "fire", "💡": "idea" };
+const MEXPR = { feliz: "happy", contento: "excited", enfadado: "angry", triste: "sad" };
+function exprOf(id, mood) { const n = now(); for (let i = floats.length - 1; i >= 0; i--) { const f = floats[i]; if (f.id === id && n - f.t0 < 2600) return EXPR[f.e]; } return MEXPR[mood] || null; }
+function bodyOff(id, mood, t) { const x = exprOf(id, mood); if (x === "laugh") return [Math.round(Math.sin(t / 45)), -Math.abs(Math.sin(t / 110)) * 2]; if (x === "party") return [Math.sin(t / 200) * 2, -Math.abs(Math.sin(t / 130)) * 7]; if (x === "clap" || x === "hands") return [0, -Math.abs(Math.sin(t / 160)) * 2]; if (x === "love") return [0, -Math.abs(Math.sin(t / 300)) * 2]; return moodOff(mood, t, id); }
 function throwEmo(id, e) { floats.push({ id, e, t0: now(), dx: (Math.random() - .5) * 10 }); if (floats.length > 40) floats.shift(); }
-function emoFloat(c, id, x, y) { const n = now(); floats.forEach(f => { if (f.id !== id) return; const a = (n - f.t0) / 2200; if (a > 1) return; c.save(); c.globalAlpha = 1 - a * a; c.font = (12 + a * 6) + "px sans-serif"; c.textAlign = "center"; c.fillText(f.e, x + 8 + f.dx * a, y - 14 - a * 26); c.restore(); }); }
+function emoFloat(c, id, x, y) { const n = now(); floats.forEach(f => { if (f.id !== id) return; const a = (n - f.t0) / 2200; if (a > 1) return; c.save(); c.globalAlpha = 1 - a * a; c.font = (16 + a * 8) + "px sans-serif"; c.textAlign = "center"; c.fillText(f.e, x + 8 + f.dx * a, y - 14 - a * 26); c.restore(); }); }
 function setMood(m) { me.mood = me.mood === m ? null : m; save(); sendPresence(true); moodBtn(); }
 function moodBtn() { const b = $("#bMood"); if (b) b.textContent = me && MOODS[me.mood] ? MOODS[me.mood] + " Ánimo" : "🙂 Ánimo"; }
 function sendEmo(e) { throwEmo(myId, e); pub("emo", { id: myId, e }); }
