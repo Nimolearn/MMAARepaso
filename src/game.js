@@ -714,7 +714,9 @@ function openShop() {
 }
 $("#bShop").onclick = () => openShop();
 $("#bHelp").onclick = () => openNimo();
-$("#bMute").onclick = () => { muted = !muted; if (MUSIC.on === muted) MUSIC.toggle(); $("#bMute").textContent = muted ? "🔇" : "🔊"; if (!muted) playMusic(); };
+function setMuted(m) { muted = m; localStorage.setItem("nimolearn_mute", m ? "1" : ""); if (MUSIC.on === muted) MUSIC.toggle(); if (muted) MUSIC.stop(); document.querySelectorAll(".bmute").forEach(b => b.textContent = muted ? "🔇 Música: NO" : "🎵 Música: SÍ"); if (!muted && !$("#game").classList.contains("hide")) playMusic(); }
+document.querySelectorAll(".bmute").forEach(b => b.onclick = () => setMuted(!muted));
+setMuted(localStorage.getItem("nimolearn_mute") === "1");
 
 // ---------- Red (MQTT) ----------
 let mq = null, online = false;
