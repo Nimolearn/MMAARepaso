@@ -200,3 +200,4 @@ body.prof #rotate{display:none!important}
 #moodpop{position:fixed;z-index:60;background:var(--paper,#fff8e7);border:3px solid var(--ink);padding:8px;width:320px;box-shadow:4px 4px 0 var(--ink)}#moodpop.hide{display:none}
 #moodpop .mrow{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 8px}#moodpop .btn{font-size:18px;padding:4px 6px}#moodpop [data-mood]{display:flex;flex-direction:column;align-items:center;min-width:66px}#moodpop small{font-size:9px}#moodpop .on{background:var(--yel,#ffd84a)}
 .emobar{display:flex;flex-wrap:wrap;gap:2px;margin:4px 0}.emobar button{background:none;border:2px solid transparent;font-size:18px;cursor:pointer;padding:0 2px}.emobar button:hover{border-color:var(--ink)}
+.gcard{border:3px solid var(--ink);padding:8px;margin:6px 0;background:#fff8e7}.gcard h3{margin:0}.glinks{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.glinks .btn{text-decoration:none}

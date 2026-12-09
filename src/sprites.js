@@ -115,14 +115,19 @@ function drawExpr(c, X, Y, dir, L) {
   };
   const blush = () => { if (front) { P(3, 8, 2, 1, "#ff7a8a"); P(11, 8, 2, 1, "#ff7a8a"); } };
   const hand = (x, y) => { P(x - 1, y - 1, 4, 4, O); P(x, y, 2, 2, S); };
+  // quita la mano que cuelga a un lado (izq = lado izquierdo de la pantalla) cuando esa mano hace un gesto
+  const C = L.shirt, Cc = shade(L.shirt, -.28);
+  const hideL = () => { if (front) { P(1, 11, 1, 2, O); P(2, 11, 1, 2, C); P(1, 13, 2, 1, O); } };
+  const hideR = () => { if (front) { P(14, 11, 1, 2, O); P(13, 11, 1, 2, C); P(13, 13, 2, 1, O); } };
+  const armUp = (side, lift) => { const x = side === "L" ? -2 : 14; P(x, 2 - lift, 4, 10, O); P(x + 1, 3 - lift, 2, 8, C); P(x, -1 - lift, 4, 4, O); P(x + 1, 0 - lift, 2, 2, S); };
   if (e === "love") { eyes("happy"); mouth("smile"); blush(); const b = Math.sin(t / 150) * 1.5; c.save(); c.font = "8px sans-serif"; c.fillText("❤", X + 12, Y - 1 + b); c.restore(); }
   else if (e === "laugh") { eyes("closed"); mouth("open"); blush(); if (front && Math.floor(t / 300) % 2) { P(2, 7, 1, 2, "#7fd0ff"); P(13, 7, 1, 2, "#7fd0ff"); } }
-  else if (e === "clap") { eyes("happy"); mouth("smile"); const g = Math.floor(t / 110) % 2; hand(g ? 6 : 4, 10); hand(g ? 8 : 10, 10); if (g) { P(7, 8, 2, 1, "#ffd84a"); } }
-  else if (e === "party") { eyes("happy"); mouth("open"); const cols = ["#ffd84a", "#e86ab0", "#7fd0ff", "#7be07b", "#ff8a3a"]; for (let i = 0; i < 9; i++) { const a = (t / 400 + i * 0.7) % 1; P(((i * 37) % 22) - 3, -6 + a * 22, 1, 2, cols[i % 5]); } hand(1, 2); hand(13, 2); }
+  else if (e === "clap") { hideL(); hideR(); eyes("happy"); mouth("smile"); const g = Math.floor(t / 110) % 2; hand(g ? 6 : 4, 10); hand(g ? 8 : 10, 10); if (g) { P(7, 8, 2, 1, "#ffd84a"); } }
+  else if (e === "party") { eyes("happy"); mouth("open"); const cols = ["#ffd84a", "#e86ab0", "#7fd0ff", "#7be07b", "#ff8a3a"]; for (let i = 0; i < 9; i++) { const a = (t / 400 + i * 0.7) % 1; P(((i * 37) % 22) - 3, -6 + a * 22, 1, 2, cols[i % 5]); } if (front) { hideL(); hideR(); const u = Math.floor(t / 180) % 2; armUp("L", u); armUp("R", 1 - u); } }
   else if (e === "wow") { eyes("wide"); mouth("o"); }
-  else if (e === "think") { eyes("up"); mouth("flat"); hand(9, 8); }
-  else if (e === "hands") { eyes("happy"); mouth("open"); const u = Math.floor(t / 200) % 2; hand(0, 1 - u); hand(14, 1 - u); }
-  else if (e === "thumb") { eyes("happy"); mouth("smile"); hand(14, 7); P(14, 4, 2, 3, O); P(14, 5, 1, 2, S); }
+  else if (e === "think") { eyes("up"); mouth("flat"); if (front) { hideR(); P(12, 10, 2, 1, C); hand(9, 9); } }
+  else if (e === "hands") { eyes("happy"); mouth("open"); if (front) { hideL(); hideR(); const u = Math.floor(t / 200) % 2; armUp("L", u); armUp("R", u); } }
+  else if (e === "thumb") { eyes("happy"); mouth("smile"); if (front) { hideR(); P(15, 6, 1, 6, O); P(14, 7, 1, 1, C); hand(15, 7); P(15, 3, 2, 4, O); P(15, 4, 1, 3, S); } }
   else if (e === "fire") { eyes("angry"); mouth("smile"); }
   else if (e === "idea") { eyes("wide"); mouth("smile"); }
   else if (e === "happy") { eyes("happy"); mouth("smile"); }

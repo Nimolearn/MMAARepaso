@@ -1187,6 +1187,17 @@ if (Q.has("debug")) window.__nl = { openChallenge, openBoss, bossFight, openShop
 document.querySelectorAll(".sala").forEach(e => e.textContent = SALA);
 if (IS_PROF) { $("#login").classList.add("hide"); showProf(); } else showLogin();
 requestAnimationFrame(loop);
+// ---------- Guía del tema (enlaces al campus) ----------
+function guideLinks(w) { const W = WBYID[w], L = [];
+  if (CAMPUS.pdfs && CAMPUS.pdfs[w]) L.push(`<a class="btn" href="${CAMPUS.pdfs[w]}" target="_blank" rel="noopener">📄 Tema ${w} (descarga)</a>`);
+  if (CAMPUS.videos[w]) L.push(`<a class="btn" href="${CAMPUS.videos[w]}" target="_blank" rel="noopener">🎬 Vídeo del tema ${w}</a>`);
+  return `<div class="gcard"><h3>${w}. ${esc(W.name)}</h3><p class="mini">${esc(W.tema)}</p><div class="glinks">${L.join("")}</div></div>`; }
+function openGuide() {
+  const w = world && world <= 8 ? world : 0;
+  const common = `<div class="glinks"><a class="btn ghost" href="${CAMPUS.temas}" target="_blank" rel="noopener">📚 Todos los temas</a><a class="btn ghost" href="${CAMPUS.docs}" target="_blank" rel="noopener">📁 Documentación</a><a class="btn ghost" href="${CAMPUS.clases}" target="_blank" rel="noopener">🎥 Clases grabadas</a><a class="btn ghost" href="supuesto-resuelto.pdf" target="_blank" rel="noopener">📝 Supuesto resuelto (PDF)</a></div>`;
+  openModal(`<div class="chead"><span class="tag">Guía</span><h2>📖 Guía para repasar</h2></div><p class="mini">Abre el material del campus en otra pestaña (necesitas tener la sesión del campus iniciada).</p>${w ? guideLinks(w) + "<hr>" : ""}${common}<hr><h3>Todos los temas</h3>${[1, 2, 3, 4, 5, 6, 7, 8].filter(x => x !== w).map(guideLinks).join("")}`, "wide");
+}
+$("#bGuide") && ($("#bGuide").onclick = openGuide);
 // ---------- Estados de ánimo y emojis ----------
 const MOODS = { feliz: "😄", contento: "🤩", enfadado: "😠", triste: "😢" };
 const MOODN = { feliz: "Feliz", contento: "Muy contento", enfadado: "Enfadado", triste: "Triste" };
