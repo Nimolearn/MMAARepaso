@@ -545,10 +545,10 @@ const CAMPUS = {
   videos: { 1: "https://unir.cloud.panopto.eu/Panopto/Pages/Embed.aspx?id=19d29da8-cb87-48ac-b24c-b3a70143e7ed", 2: "https://unir.cloud.panopto.eu/Panopto/Pages/Embed.aspx?id=4472ed95-2255-400b-8ebd-b3a8016308f0", 3: "https://unir.cloud.panopto.eu/Panopto/Pages/Embed.aspx?id=43561d4a-feb2-48dd-87b2-b3a90142e615", 4: "https://unir.cloud.panopto.eu/Panopto/Pages/Embed.aspx?id=03a86816-cb34-4291-b9a2-b3a9015aa220", 5: "https://unir.cloud.panopto.eu/Panopto/Pages/Embed.aspx?id=b2bee01c-4b2f-42ac-8d7f-b3aa011d566f", 6: "https://unir.cloud.panopto.eu/Panopto/Pages/Embed.aspx?id=20e80a23-b7d5-4cf8-a67b-b3ab00acef87", 7: "https://unir.cloud.panopto.eu/Panopto/Pages/Embed.aspx?id=24123a19-569e-4ab6-bc35-b3ab00bc441e", 8: "https://unir.cloud.panopto.eu/Panopto/Pages/Embed.aspx?id=3e1fd945-6b48-4b2f-8480-b3ab00d265a9" }
 };
 const PETS = [
-  { id: "miau", name: "Miau", price: 70, power: "coins", desc: "Encuentra monedas: +5 🪙 extra en cada reto." },
+  { id: "miau", name: "Piskis", price: 70, power: "coins", desc: "Encuentra monedas: +5 🪙 extra en cada reto." },
   { id: "gotita", name: "Gotita", price: 110, power: "veiled", desc: "Mira de reojo la buena respuesta (sin decirla) una vez por reto." },
   { id: "zorrito", name: "Zorrito Nimo", price: 150, power: "hint", desc: "Te da una pista del concepto clave antes de responder." },
   { id: "buho", name: "Búho Sabio", price: 180, power: "links", desc: "Te lleva al tema, al vídeo del campus y a la Documentación." },
   { id: "bip", name: "Bip", price: 240, power: "remove", desc: "Tacha una opción incorrecta en cada reto." },
-  { id: "chispa", name: "Chispa", price: 320, power: "heal", desc: "Recupera 1 ❤️ cada vez que superas un reto." }
+  { id: "chispa", name: "Jeyu", price: 320, power: "heal", desc: "Recupera 1 ❤️ cada vez que superas un reto." }
 ];
