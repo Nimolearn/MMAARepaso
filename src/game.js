@@ -426,6 +426,7 @@ function openNimo() {
   <p><a class="btn" href="supuesto-resuelto.pdf" target="_blank" rel="noopener" download>📄 Descargar el supuesto práctico resuelto (PDF)</a></p>
   <p>Habla con quien tenga <b style="color:#e63946">!</b>, resuelve situaciones, analiza ejemplos y abre recursos. Los <b>?</b> son vecinos con dudas rápidas. Cada mundo completo te da un 💎.</p>
   <p>Ganas 🪙 resolviendo retos, escribiendo en el chat, ayudando a otros (te pueden dar 🙌) y el profe también reparte. Gástalas en la tienda 👕 de la esquina.</p>
+  <p>⚔️ ¿Quieres más? Entra en la <b>Sala del Desafío</b> (abajo, junto a la tienda): saltas a la respuesta correcta mientras todo se derrumba. Es de ampliación y da monedas extra.</p>
   <p>Llevas <b>${c}/9</b> cristales. ${c >= 8 ? "¡Ya casi eres leyenda!" : "¡A por ellos!"}</p>
   <div class="premio ${c >= 9 ? "on" : ""}">🏆 <b>Premio final:</b> ${c >= 9 ? `¡Lo has conseguido! Aquí tienes tu repaso de todos los temas. <a class="btn" href="situaciones-resueltas.pdf" target="_blank" rel="noopener" download>📘 8 situaciones resueltas (PDF)</a>` : `consigue los <b>9 💎</b> (derrota a los 8 guardianes y al de la Torre) y te daré un <b>repaso de todos los temas</b>: 8 situaciones de examen resueltas, una por tema. 🔒`}</div>
   <p class="mini">Controles: flechas/WASD para moverte, ESPACIO para hablar. También puedes hacer clic donde quieras ir.</p>
@@ -685,9 +686,10 @@ $("#bMap").onclick = () => showOver();
 
 // ---------- Mapa principal (overworld) ----------
 let firstTime = false, overOn = false;
-const NODES = { 0: [50, 52], 1: [16, 78], 2: [12, 46], 3: [24, 18], 4: [46, 12], 5: [70, 14], 6: [86, 34], 7: [88, 66], 8: [66, 84], 9: [50, 30] };
+const NODES = { 0: [49, 86], 1: [22, 20], 2: [16, 42], 3: [18, 61], 4: [50, 21], 5: [80, 22], 6: [90, 41], 7: [85, 57], 8: [76, 77], 9: [50, 45] };
 function drawOver(t) {
   const c = $("#ocv").getContext("2d"), W = 960, H = 600; c.imageSmoothingEnabled = false;
+  if (MAPIMG.complete && MAPIMG.naturalWidth) { const iw = MAPIMG.naturalWidth, ih = MAPIMG.naturalHeight, k = Math.max(W / iw, H / ih), dw = iw * k, dh = ih * k; c.imageSmoothingEnabled = true; c.drawImage(MAPIMG, (W - dw) / 2, (H - dh) / 2, dw, dh); const g = c.createRadialGradient(W / 2, H / 2, H * .3, W / 2, H / 2, W * .65); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(10,5,25,.55)"); c.fillStyle = g; c.fillRect(0, 0, W, H); return; }
   c.fillStyle = "#3d8fd1"; c.fillRect(0, 0, W, H);
   for (let y = 0; y < H; y += 24) for (let x = 0; x < W; x += 24) { if (hash(x, y, 3) > .93) { c.fillStyle = "#5aaee8"; c.fillRect(x + ((t / 90 + y) % 24), y, 10, 3); } }
   // isla
@@ -1092,6 +1094,8 @@ $("#vmute").onclick = () => { if (!voice.stream) return; const a = voice.stream.
 setInterval(() => voiceSync(), 1000);
 
 // ---------- Inscripción ----------
+const PORTADA = new Image(); PORTADA.onload = () => $("#login").classList.add("hasimg"); PORTADA.src = "img/portada.jpg";
+const MAPIMG = new Image(); MAPIMG.src = "img/mapa.jpg";
 function showLogin() {
   $("#login").classList.remove("hide");
   const prev = load();

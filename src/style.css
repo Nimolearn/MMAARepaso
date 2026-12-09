@@ -223,3 +223,53 @@ body.prof #rotate{display:none!important}
 .dz .dzb .btn{white-space:normal;text-align:left;font-family:inherit;font-size:16px;line-height:1.25;padding:8px;min-height:52px;margin:0}.dz .dzb .btn b{font-family:'Press Start 2P',monospace;font-size:11px}
 .dz .dzb .dzA{background:#3a8bd9}.dz .dzb .dzB{background:#e07a5f;text-align:right}
 @media (max-height:520px){.dz .dzq{font-size:14px;min-height:30px;padding:4px}.dz canvas{height:40vh}.dz .dzb .btn{font-size:12px;min-height:36px;padding:4px}}
+
+/* ===== Estética de fantasía (portada, mapa, HUD y ventanas) ===== */
+#login{background:#1a1030 url(img/portada.jpg) center/cover no-repeat}
+#login::before{content:"";position:fixed;inset:0;background:radial-gradient(ellipse at 50% 45%,rgba(20,10,40,.15),rgba(12,6,28,.75) 80%);pointer-events:none}
+#login.hasimg .sky{display:none}
+#login .lbox{background:rgba(22,14,44,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:2px solid rgba(255,216,120,.7);border-radius:18px;box-shadow:0 0 0 1px rgba(255,216,120,.25),0 0 40px rgba(255,170,60,.35),0 20px 60px rgba(0,0,0,.6);color:#f6ecd6;z-index:1}
+#login .llogo{filter:drop-shadow(0 0 18px rgba(255,150,40,.9)) drop-shadow(0 6px 0 rgba(0,0,0,.4));animation:glow 2.4s ease-in-out infinite}
+@keyframes glow{50%{transform:translateY(-6px);filter:drop-shadow(0 0 30px rgba(255,190,80,1)) drop-shadow(0 6px 0 rgba(0,0,0,.4))}}
+#login h1{font-family:'Cinzel Decorative',serif;font-weight:900;font-size:clamp(34px,6vw,58px);letter-spacing:3px;background:linear-gradient(#fff6c8,#ffd36e 45%,#e0902a);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 0 14px rgba(255,180,60,.55)) drop-shadow(0 3px 0 rgba(60,20,0,.8));margin:4px 0}
+#login .lsub{font-family:Cinzel,serif;font-weight:600;color:#f3dca8;font-size:17px;letter-spacing:1px}
+#login .lsub::before,#login .lsub::after{content:" ✦ ";color:#ffd36e}
+#login label,#login .lab{color:#ffd98a;font-family:Cinzel,serif;font-weight:800;font-size:13px;letter-spacing:1px;text-transform:uppercase}
+#login input,#login select{background:rgba(255,255,255,.92);border:2px solid rgba(255,216,120,.8);border-radius:10px}
+#login .prev{background:radial-gradient(circle at 50% 60%,rgba(255,200,90,.35),rgba(80,50,140,.35) 60%,rgba(0,0,0,0) 72%);border:2px solid rgba(255,216,120,.5);border-radius:16px;color:#f6ecd6}
+#login .btn{font-family:Nunito,sans-serif;font-weight:800;font-size:15px;border-radius:12px;border:2px solid #7a3d00;background:linear-gradient(#ffe08a,#f7a531);color:#3a1a00;box-shadow:0 4px 0 #7a3d00,0 0 18px rgba(255,170,60,.45)}
+#login .btn.big{font-size:20px;letter-spacing:1px}
+#login .btn.ghost{background:linear-gradient(#b9a2ff,#7b5cd6);color:#fff;border-color:#3a2580;box-shadow:0 4px 0 #3a2580}
+#login .btn.gen{opacity:.65}#login .btn.gen.on{opacity:1;outline:3px solid #fff3c0}
+#login .sw{border-radius:50%;border:2px solid #fff8}
+#login .mini,#login .mini a{color:#e9dcff}
+#login .press{font-family:Cinzel,serif;font-weight:800;font-size:15px;letter-spacing:3px;color:#ffe7a8;text-shadow:0 0 12px rgba(255,170,60,.9)}
+/* HUD */
+.hud{background:linear-gradient(90deg,#1d1238,#3b2470 50%,#1d1238);border-bottom:3px solid #d9a441;box-shadow:0 3px 18px rgba(0,0,0,.5)}
+.hud .stat{border-radius:999px;border:1px solid rgba(255,216,120,.55);background:rgba(10,6,24,.7)}
+/* Mapa */
+#over{background:#120b24}
+.ohead{background:linear-gradient(90deg,#1d1238,#3b2470 50%,#1d1238);border-bottom:3px solid #d9a441}
+.ohead h1{font-family:'Cinzel Decorative',serif!important;font-size:24px!important;background:linear-gradient(#fff6c8,#ffd36e 45%,#e0902a);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 2px 0 #000)}
+#ocv{border:3px solid #d9a441;border-radius:14px;box-shadow:0 0 0 2px #000,0 0 40px rgba(255,170,60,.25);image-rendering:auto}
+.onode{background:rgba(22,14,44,.82);color:#f6ecd6;border:2px solid rgba(255,216,120,.85);border-radius:12px;box-shadow:0 0 14px rgba(255,170,60,.35),0 4px 10px rgba(0,0,0,.5);backdrop-filter:blur(3px)}
+.onode b{font-family:Cinzel,serif;font-weight:800;font-size:11px;color:#ffd98a}
+.onode.won{background:rgba(20,80,50,.85)}.onode.prog{background:rgba(90,60,10,.85)}
+.onode.cur{outline:3px solid #fff3c0;box-shadow:0 0 24px rgba(255,220,120,.9)}
+.oside{background:linear-gradient(#22163f,#160e2c);color:#f6ecd6;border-left:3px solid #d9a441}
+.oside h3{color:#ffd98a}.oside .pl{background:rgba(255,255,255,.06);color:#f6ecd6;border:1px solid rgba(255,216,120,.4);border-radius:10px}.oside .pl.me{background:rgba(255,216,120,.15)}
+/* Ventanas */
+.mwrap{border-radius:16px;border:3px solid #d9a441;box-shadow:0 0 0 3px #1b1730,0 0 40px rgba(255,170,60,.3),0 20px 60px rgba(0,0,0,.6)}
+.chead h2{font-family:Cinzel,serif;font-weight:800}
+#talk{border-radius:16px;border-color:#d9a441;box-shadow:0 0 0 3px #1b1730,0 0 30px rgba(255,170,60,.3)}
+@media (min-width:1100px){#login.hasimg{align-items:flex-end;padding-right:5vw}#login.hasimg .press{align-self:flex-end;margin-right:calc(min(680px,94vw)/2 - 140px)}}
+#login{justify-content:safe center}
+#login .lbox{padding:14px 22px 12px;margin-top:40px}
+#login .llogo{width:78px;margin-top:-52px}
+#login h1{margin:0 0 2px}
+#login input,#login select{padding:4px 10px}
+#login label{margin-top:4px}
+@media (max-height:800px){#login .press{display:none}}
+.ohead .btn{font-family:Nunito,sans-serif;font-weight:800;font-size:14px;border-radius:12px;border:2px solid #7a3d00;background:linear-gradient(#ffe08a,#f7a531);color:#3a1a00;box-shadow:0 3px 0 #7a3d00}
+.ohead .btn.ghost{background:rgba(255,255,255,.1);color:#f6ecd6;border-color:rgba(255,216,120,.6);box-shadow:none}
+#ohint{color:#f6ecd6}
