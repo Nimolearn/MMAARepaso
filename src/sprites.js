@@ -77,14 +77,25 @@ function charRows(dir, frame) {
   if (frame) { if (dir === "down") over = frame % 2 ? SPR.down2 : SPR.down3; else if (dir === "up") over = frame % 2 ? SPR.down2 : SPR.down3; else over = SPR.right2; }
   return base.map((r, i) => (over && over[i] && (frame % 2 || dir === "down" || dir === "up")) ? over[i] : r);
 }
+// Perfil chica: melena larga y, con la ropa de base, falda
+const GIRL_HAIR = {
+  down: { 8: ".OHSMSSssSSMSHO.", 9: ".OHOOSSSSSSOOHO.", 10: ".OHCCOOOOOOCCHO." },
+  up: { 8: ".OHHHHHhhHHHHHO.", 9: ".OHHHHHHHHHHHHO.", 10: ".OHHHHHHHHHHhHO.", 11: ".OSHHHHHHHHHHSO." },
+  right: { 8: ".OHHHSSSSSSMSO..", 9: "..OHHOSSSSSOO...", 10: "..OHHOCCCCCO...." }
+};
+function girlRows(rows, dir, skirt) {
+  const d = dir === "left" ? "right" : dir, gh = GIRL_HAIR[d] || {};
+  return rows.map((r, i) => { if (gh[i]) return gh[i]; if (skirt && i === 13) return d === "right" ? "..OPPPPPPPPPO..." : ".OPPPPPPPPPPPPO."; if (skirt && i === 14) return r.replace(/P/g, "S"); return r; });
+}
 function drawChar(c, X, Y, dir, frame, look) {
   const step = frame % 2;
-  const key = [dir, frame % 4 === 0 ? 0 : step ? 1 : 2, look.tone, look.hair, look.shirt, look.pants].join("|");
+  const key = [dir, frame % 4 === 0 ? 0 : step ? 1 : 2, look.tone, look.hair, look.shirt, look.pants, look.g, look.skirt].join("|");
   let cv = _sprCache[key];
   if (!cv) {
     const pal = { O: "#1b1730", H: look.hair, h: shade(look.hair, -.35), L: shade(look.hair, .35), S: look.tone, s: shade(look.tone, -.15), M: "#f3a0a8", E: "#1b1730", W: "#ffffff", C: look.shirt, c: shade(look.shirt, -.28), K: shade(look.shirt, .3), P: look.pants, p: shade(look.pants, -.3), B: "#5a3a26" };
     const f = frame % 4 === 0 ? 0 : step ? 1 : 2;
     let rows = charRows(dir, f === 0 ? 0 : f === 1 ? 1 : 2);
+    if (look.g === "chica") rows = girlRows(rows, dir, look.skirt);
     cv = _sprCache[key] = sprCanvas(rows, pal, dir === "left");
   }
   c.fillStyle = "rgba(0,0,0,.22)"; c.beginPath(); c.ellipse(X + 8, Y + 15, 6, 1.8, 0, 0, Math.PI * 2); c.fill();
@@ -92,6 +103,7 @@ function drawChar(c, X, Y, dir, frame, look) {
   const bob = (frame % 2) ? -1 : 0;
   c.drawImage(cv, X, Y + bob - 1);
   if (look.expr) drawExpr(c, X, Y + bob - 1, dir, look);
+  if (look.g === "chica" && !look.hat) { const hy = Y + bob - 1, bx = X + (dir === "right" ? 4 : dir === "left" ? 9 : 10), O = "#1b1730", k = look.bow || "#ff5c8a"; R(c, O, bx - 1, hy, 5, 4); R(c, k, bx, hy + 1, 1, 2); R(c, k, bx + 2, hy + 1, 1, 2); R(c, shade(k, -.3), bx + 1, hy + 1, 1, 2); }
   drawHat(c, X, Y + bob - 1, dir, look);
 }
 // Caras y gestos (emojis y estados de ánimo). Rejilla 16x16: ojos filas 6-7 (cols 4-5 y 10-11), boca fila 8, manos fila 11-12

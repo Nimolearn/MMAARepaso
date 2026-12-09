@@ -26,6 +26,7 @@
           <input id="lkey" type="password" placeholder="La clave que te ha dado el profe" autocomplete="off">
           <label>Tu grupo</label>
           <select id="lgroup"></select>
+          <label>Perfil</label><div id="lgen" class="sws"></div>
           <label>Piel</label><div id="ltone" class="sws"></div>
           <label>Pelo</label><div id="lhair" class="sws"></div>
         </div>
@@ -114,9 +115,9 @@
   </div>
 </section>
 
-<div id="modal" class="modal hide"><div class="mwrap"><button id="mclose" title="Cerrar (Esc)">✕</button><div id="mbody"></div></div></div>
+<div id="modal" class="modal hide"><div class="mwrap"><button id="mclose" title="Cerrar (Esc)">✕</button><button id="mspk" class="spk" title="Escuchar en voz alta">🔊</button><div id="mbody"></div></div></div>
 <div id="toasts"></div>
-<div id="talk" class="hide"><canvas id="tport" width="64" height="64"></canvas><div class="tbody"><b id="tname"></b><p id="ttext"></p></div><div class="tbtns"><button class="btn sm" id="tnext">Siguiente ▶</button><button class="btn sm ghost" id="tskip">Omitir ⏭</button></div></div>
+<div id="talk" class="hide"><canvas id="tport" width="64" height="64"></canvas><div class="tbody"><b id="tname"></b><p id="ttext"></p></div><div class="tbtns"><button class="btn sm ghost spk" id="tspk" title="Escuchar en voz alta">🔊</button><button class="btn sm" id="tnext">Siguiente ▶</button><button class="btn sm ghost" id="tskip">Omitir ⏭</button></div></div>
 <div id="rotate"><div>📱↻</div><p>Gira el móvil en horizontal para jugar a Nimolearn</p></div>
 
 <script>window.FOX_SRC="__FOX__";</script>

@@ -44,7 +44,8 @@ let me = null;
 function save() { if (me) localStorage.setItem(LS, JSON.stringify(me)); }
 let svT = null; function saveSoon() { clearTimeout(svT); svT = setTimeout(save, 400); }
 function load() { try { return JSON.parse(localStorage.getItem(LS)); } catch (e) { return null; } }
-function lookOf(p) { const s = SKINS.find(k => k.id === p.skin) || SKINS[0]; return { tone: TONES[p.tone || 0], hair: HAIRS[p.hair || 0], shirt: s.shirt, pants: s.pants, hat: s.hat, hatc: s.hatc, cape: s.cape }; }
+function lookOf(p) { const s = SKINS.find(k => k.id === p.skin) || SKINS[0], g = p.g === "chica" ? "chica" : "chico", base = s.id === "aprendiz"; return { g, skirt: g === "chica" && base, tone: TONES[p.tone || 0], hair: HAIRS[p.hair || 0], shirt: base && g === "chica" ? "#e07a5f" : s.shirt, pants: base && g === "chica" ? "#3d5a80" : s.pants, hat: s.hat, hatc: s.hatc, cape: s.cape }; }
+function genBtns(cur) { return [["chica", "👧 Chica"], ["chico", "👦 Chico"]].map(([v, l]) => `<button type="button" class="btn sm gen ${cur === v ? "on" : ""}" data-g="${v}">${l}</button>`).join(""); }
 function crystals(p) { return ALL.filter(w => p.boss && p.boss[w.id]).map(w => w.id); }
 const ABIL = [
   { w: 1, id: "joker", ic: "🃏", name: "Comodín", desc: "3 usos por mundo: elimina opciones incorrectas o coloca 2 elementos bien." },
@@ -57,7 +58,10 @@ const ABIL = [
   { w: 8, id: "skip", ic: "⏭️", name: "Pase de plan", desc: "1 vez por mundo: salta un reto (cuenta como hecho, sin monedas)." },
   { w: 9, id: "aura", ic: "✨", name: "Aura de leyenda", desc: "Brillas en dorado. ¡Has dominado la evaluación!" }
 ];
-function has(a) { return !!(me && me.boss && me.boss[ABIL.find(x => x.id === a).w]); }
+const SKIN_ABIL = { exploradora: ["boots"], maga: ["hint"], caballero: ["shield"], pirata: ["magnet"], astro: ["tp"], ninja: ["joker"], robot: ["skip"], zorro: ["heart"], leyenda: ["heart", "magnet", "aura"] };
+function skinHas(a) { return !!(me && (SKIN_ABIL[me.skin] || []).includes(a)); }
+function has(a) { return !!(me && (skinHas(a) || me.boss && me.boss[ABIL.find(x => x.id === a).w])); }
+function skinPerk(id) { return (SKIN_ABIL[id] || []).map(a => { const x = ABIL.find(b => b.id === a); return x.ic + " " + x.name; }).join(" + "); }
 function maxLives() { return has("heart") ? 4 : 3; }
 function inWorld(p, wid) { const w = WBYID[wid]; return w ? w.challenges.filter(c => p.done && p.done[c.id]).length : 0; }
 function unlocked(wid, p = me) { if (!wid || wid === 1 || p.allOpen) return true; if (wid === 9) return crystals(p).length >= 4 || Object.keys(p.done || {}).length >= 30; return inWorld(p, wid - 1) >= 3 || (p.boss && p.boss[wid - 1]); }
@@ -392,7 +396,23 @@ function addCoins(n, why, raw) { if (!raw && has("magnet")) n = Math.round(n * 1
 const modal = $("#modal"), mbody = $("#mbody");
 function modalOpen() { return !modal.classList.contains("hide") || !!talkState; }
 function openModal(html, cls = "") { mbody.innerHTML = html; modal.className = "modal " + cls; mbody.scrollTop = 0; }
-function closeModal() { modal.className = "modal hide"; updateHud(); }
+function closeModal() { modal.className = "modal hide"; ttsStop(); updateHud(); }
+// ---------- Leer en voz alta ----------
+let ttsVoice = null;
+function ttsPick() { if (!window.speechSynthesis) return null; const v = speechSynthesis.getVoices().filter(x => /^es/i.test(x.lang)); return v.find(x => /es-ES/i.test(x.lang) && /google|natural|online|helena|laura|elvira|alvaro|pablo/i.test(x.name)) || v.find(x => /es-ES/i.test(x.lang)) || v[0] || null; }
+if (window.speechSynthesis) { ttsVoice = ttsPick(); speechSynthesis.onvoiceschanged = () => { ttsVoice = ttsPick(); }; }
+function ttsClean(t) { return (t || "").replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, " ").replace(/[«»"_*▶⏭✕✔✘]/g, " ").replace(/\s+/g, " ").trim(); }
+function ttsStop() { if (window.speechSynthesis) speechSynthesis.cancel(); document.querySelectorAll(".spk.on").forEach(b => b.classList.remove("on")); }
+function ttsSay(text, btn) {
+  if (!window.speechSynthesis) return toast("Tu navegador no puede leer en voz alta 😕");
+  const was = btn && btn.classList.contains("on"); ttsStop(); if (was) return;
+  const parts = ttsClean(text).split(/(?<=[.!?;:])\s+/).filter(x => /\w/.test(x)); if (!parts.length) return;
+  if (btn) btn.classList.add("on");
+  parts.forEach((p, i) => { const u = new SpeechSynthesisUtterance(p.trim()); u.lang = "es-ES"; if (ttsVoice) u.voice = ttsVoice; u.rate = 1; if (i === parts.length - 1) u.onend = u.onerror = () => btn && btn.classList.remove("on"); speechSynthesis.speak(u); });
+}
+function modalText() { const c = mbody.cloneNode(true); c.querySelectorAll("canvas, textarea, input, select, script, style, .petbar, .tools, .emobar, button:not(.opt):not(.line):not(.chip), a.btn").forEach(x => x.remove()); c.querySelectorAll("p, h2, h3, li, div, .tag, .who, .opt, .line").forEach(x => x.append(". ")); return c.textContent.replace(/(\.\s*){2,}/g, ". "); }
+$("#mspk").onclick = e => { e.stopPropagation(); ttsSay(modalText(), $("#mspk")); };
+$("#tspk").onclick = e => { e.stopPropagation(); if (talkState) ttsSay(talkState.pages[talkState.i], $("#tspk")); };
 $("#mclose").onclick = closeModal;
 function dialog(text, who, portrait) { talk(splitPages(text), who, portrait || "fox"); }
 
@@ -621,6 +641,7 @@ function talk(pages, who, portrait, after) {
   typePage();
 }
 function typePage() {
+  ttsStop();
   const st = talkState, txt = st.pages[st.i], el = $("#ttext"); el.textContent = ""; st.full = false; let k = 0;
   clearInterval(st.typing);
   st.typing = setInterval(() => { k += 2; el.textContent = txt.slice(0, k); if (k % 6 === 0) sfx.talk(); if (k >= txt.length) { clearInterval(st.typing); st.full = true; } }, 22);
@@ -631,7 +652,7 @@ function talkNext() {
   if (!st.full) { clearInterval(st.typing); $("#ttext").textContent = st.pages[st.i]; st.full = true; return; }
   if (st.i < st.pages.length - 1) { st.i++; typePage(); } else talkEnd();
 }
-function talkEnd() { const st = talkState; if (!st) return; clearInterval(st.typing); $("#talk").classList.add("hide"); talkState = null; if (st.after) st.after(); }
+function talkEnd() { const st = talkState; if (!st) return; ttsStop(); clearInterval(st.typing); $("#talk").classList.add("hide"); talkState = null; if (st.after) st.after(); }
 function talkSkip() { const st = talkState; if (!st) return; st.i = st.pages.length - 1; talkEnd(); }
 $("#tnext").onclick = talkNext; $("#tskip").onclick = talkSkip;
 function splitPages(t) { const parts = t.split(/(?<=[.!?»])\s+/); const out = []; let cur = ""; parts.forEach(p => { if ((cur + " " + p).length > 170 && cur) { out.push(cur); cur = p; } else cur = cur ? cur + " " + p : p; }); if (cur) out.push(cur); return out; }
@@ -839,7 +860,7 @@ function openShop() {
   openModal(`<div class="chead"><span class="tag">Tienda de atuendos</span><h2>👕 La Sastrería de Nimo</h2><div class="who">Tienes 🪙 ${me.coins}</div></div>
   <p><button class="btn sm" id="shprof">✏️ Cambiar mi nombre, piel o pelo</button></p>
   <p class="ctext">Llegaste con lo puesto. Gana monedas en los mundos, en el chat y ayudando a otros, y desbloquea atuendos. ¡Todos verán tu nuevo look!</p>
-  <div class="shop">${SKINS.map(s => { const o = owned.has(s.id), eq = me.skin === s.id; return `<div class="sk ${eq ? "eq" : ""}"><canvas width="96" height="96" data-sk="${s.id}"></canvas><b>${esc(s.name)}</b><small>${esc(s.desc)}</small>${eq ? `<button class="btn sm" disabled>Puesto ✔</button>` : o ? `<button class="btn sm" data-eq="${s.id}">Ponérmelo</button>` : `<button class="btn sm buy" data-buy="${s.id}" ${me.coins < s.price ? "disabled" : ""}>🪙 ${s.price}</button>`}</div>`; }).join("")}</div>
+  <div class="shop">${SKINS.map(s => { const o = owned.has(s.id), eq = me.skin === s.id; return `<div class="sk ${eq ? "eq" : ""}"><canvas width="96" height="96" data-sk="${s.id}"></canvas><b>${esc(s.name)}</b><small>${esc(s.desc)}</small>${SKIN_ABIL[s.id] ? `<small class="perk" title="${esc(SKIN_ABIL[s.id].map(a => ABIL.find(b => b.id === a).desc).join(" "))}">Poder: ${esc(skinPerk(s.id))}</small>` : ""}${eq ? `<button class="btn sm" disabled>Puesto ✔</button>` : o ? `<button class="btn sm" data-eq="${s.id}">Ponérmelo</button>` : `<button class="btn sm buy" data-buy="${s.id}" ${me.coins < s.price ? "disabled" : ""}>🪙 ${s.price}</button>`}</div>`; }).join("")}</div>
   <h3 class="shh">🐾 Mascotas (te acompañan y te ayudan)</h3>
   <div class="shop">${PETS.map(p => { const o = (me.pets || []).includes(p.id), eq = me.pet === p.id; return `<div class="sk ${eq ? "eq" : ""}"><canvas width="96" height="96" data-pt="${p.id}"></canvas><b>${esc(p.name)}</b><small>${esc(p.desc)}</small>${eq ? `<button class="btn sm ghost" data-unpet="1">Dejar en casa</button>` : o ? `<button class="btn sm" data-pe="${p.id}">Llevar conmigo</button>` : `<button class="btn sm buy" data-pb="${p.id}" ${me.coins < p.price ? "disabled" : ""}>🪙 ${p.price}</button>`}</div>`; }).join("")}</div>
   <div class="custom"><b>Personaliza:</b> Piel ${TONES.map((c, i) => `<button class="sw ${me.tone === i ? "on" : ""}" style="background:${c}" data-tone="${i}"></button>`).join("")} Pelo ${HAIRS.map((c, i) => `<button class="sw ${me.hair === i ? "on" : ""}" style="background:${c}" data-hair="${i}"></button>`).join("")}</div>`, "wide");
@@ -848,8 +869,8 @@ function openShop() {
   mbody.querySelectorAll("[data-pb]").forEach(b => b.onclick = () => { const p = PETS.find(x => x.id === b.dataset.pb); if (me.coins < p.price) return; me.coins -= p.price; me.pets = (me.pets || []).concat(p.id); me.pet = p.id; save(); sfx.crystal(); toast(`🐾 ¡${esc(p.name)} se une a tu aventura!`); chatSys(`🐾 ${me.name} ha adoptado a ${p.name}`); sendPresence(true); openShop(); });
   mbody.querySelectorAll("[data-pe]").forEach(b => b.onclick = () => { me.pet = b.dataset.pe; save(); sendPresence(true); openShop(); });
   mbody.querySelectorAll("[data-unpet]").forEach(b => b.onclick = () => { me.pet = null; save(); sendPresence(true); openShop(); });
-  mbody.querySelectorAll("[data-buy]").forEach(b => b.onclick = () => { const s = SKINS.find(x => x.id === b.dataset.buy); if (me.coins < s.price) return; me.coins -= s.price; me.owned.push(s.id); me.skin = s.id; save(); sfx.crystal(); toast(`¡Nuevo atuendo: <b>${esc(s.name)}</b>!`); chatSys(`👕 ${me.name} estrena el atuendo «${s.name}»`); sendPresence(true); openShop(); });
-  mbody.querySelectorAll("[data-eq]").forEach(b => b.onclick = () => { me.skin = b.dataset.eq; save(); sendPresence(true); openShop(); });
+  mbody.querySelectorAll("[data-buy]").forEach(b => b.onclick = () => { const s = SKINS.find(x => x.id === b.dataset.buy); if (me.coins < s.price) return; me.coins -= s.price; me.owned.push(s.id); me.skin = s.id; me.lives = Math.min(me.lives, maxLives()); save(); if (SKIN_ABIL[s.id]) setTimeout(() => toast("✨ Poder del traje: " + esc(skinPerk(s.id)), 3500), 400); sfx.crystal(); toast(`¡Nuevo atuendo: <b>${esc(s.name)}</b>!`); chatSys(`👕 ${me.name} estrena el atuendo «${s.name}»`); sendPresence(true); openShop(); });
+  mbody.querySelectorAll("[data-eq]").forEach(b => b.onclick = () => { me.skin = b.dataset.eq; me.lives = Math.min(me.lives, maxLives()); save(); if (SKIN_ABIL[me.skin]) toast("✨ Poder del traje: " + esc(skinPerk(me.skin))); sendPresence(true); openShop(); });
   mbody.querySelectorAll("[data-tone]").forEach(b => b.onclick = () => { me.tone = +b.dataset.tone; save(); sendPresence(true); openShop(); });
   mbody.querySelectorAll("[data-hair]").forEach(b => b.onclick = () => { me.hair = +b.dataset.hair; save(); sendPresence(true); openShop(); });
 }
@@ -887,7 +908,7 @@ function connect() {
 function setNet(on) { const e = $("#net"); if (e) { e.textContent = on ? "● en línea" : "○ conectando..."; e.className = on ? "on" : ""; } }
 function pub(sub, obj) { if (mq && online) mq.publish(BASE + "/" + sub, JSON.stringify(obj)); }
 let lastPres = 0, presTimer = null;
-function presenceObj() { return { id: myId, prof: PLAYPROF || undefined, name: (PLAYPROF ? "👨‍🏫 " : "") + me.name, group: me.group, world, x: player.x, y: player.y, dir: player.dir, skin: me.skin, tone: me.tone, hair: me.hair, pet: me.pet || null, mood: me.mood || null, coins: me.coins, done: Object.keys(me.done), cry: crystals(me), media: voice.on ? (voice.cam ? "v" : "a") : null, peer: voice.peerId || null, tab: TAB, t: now() }; }
+function presenceObj() { return { id: myId, prof: PLAYPROF || undefined, name: (PLAYPROF ? "👨‍🏫 " : "") + me.name, group: me.group, world, x: player.x, y: player.y, dir: player.dir, skin: me.skin, g: me.g || "chico", tone: me.tone, hair: me.hair, pet: me.pet || null, mood: me.mood || null, coins: me.coins, done: Object.keys(me.done), cry: crystals(me), media: voice.on ? (voice.cam ? "v" : "a") : null, peer: voice.peerId || null, tab: TAB, t: now() }; }
 function sendPresence(force) {
   if (!me || IS_PROF || dormant) return;
   const n = now();
@@ -1072,7 +1093,7 @@ function showLogin() {
   $("#login").classList.remove("hide");
   const prev = load();
   $("#lgroup").innerHTML = GROUPS.map(g => `<option value="${esc(g)}">Grupo ${esc(g)}</option>`).join("") + `<option value="otro">Otro</option>`;
-  const st = { tone: prev ? prev.tone : 0, hair: prev ? prev.hair : 0 };
+  const st = { tone: prev ? prev.tone : 0, hair: prev ? prev.hair : 0, g: prev && prev.g || "chico" };
   if (PLAYPROF || localStorage.getItem("nimolearn_key") === "ok") $("#lkey").closest(".lcol").querySelectorAll("#lkey").forEach(e => { e.previousElementSibling.style.display = "none"; e.style.display = "none"; });
   let fresh = false;
   if (prev) { $("#lname").value = prev.name; $("#lgroup").value = prev.group; $("#lcont").textContent = `▶ Continuar como ${prev.name}`;
@@ -1083,8 +1104,10 @@ function showLogin() {
   }
   const pv = $("#lprev"), pk = pv.getContext("2d"); pk.imageSmoothingEnabled = false;
   let f = 0;
-  const drawPrev = () => { pk.setTransform(1, 0, 0, 1, 0, 0); pk.clearRect(0, 0, 120, 120); pk.setTransform(6, 0, 0, 6, 0, 0); drawChar(pk, 2, 3, ["down", "left", "up", "right"][Math.floor(f / 8) % 4], f % 2, lookOf({ tone: st.tone, hair: st.hair, skin: prev && !fresh ? prev.skin : "aprendiz" })); };
+  const drawPrev = () => { pk.setTransform(1, 0, 0, 1, 0, 0); pk.clearRect(0, 0, 120, 120); pk.setTransform(6, 0, 0, 6, 0, 0); drawChar(pk, 2, 3, ["down", "left", "up", "right"][Math.floor(f / 8) % 4], f % 2, lookOf({ g: st.g, tone: st.tone, hair: st.hair, skin: prev && !fresh ? prev.skin : "aprendiz" })); };
   const iv = setInterval(() => { f++; drawPrev(); }, 220); drawPrev();
+  $("#lgen").innerHTML = genBtns(st.g);
+  $("#lgen").onclick = e => { const b = e.target.closest("[data-g]"); if (!b) return; st.g = b.dataset.g; $("#lgen").querySelectorAll(".gen").forEach(x => x.classList.toggle("on", x === b)); drawPrev(); };
   $("#ltone").innerHTML = TONES.map((c, i) => `<button type="button" class="sw ${i === st.tone ? "on" : ""}" style="background:${c}" data-i="${i}"></button>`).join("");
   $("#lhair").innerHTML = HAIRS.map((c, i) => `<button type="button" class="sw ${i === st.hair ? "on" : ""}" style="background:${c}" data-i="${i}"></button>`).join("");
   $("#ltone").onclick = e => { const b = e.target.closest("[data-i]"); if (!b) return; st.tone = +b.dataset.i; $("#ltone").querySelectorAll(".sw").forEach(x => x.classList.toggle("on", x === b)); drawPrev(); };
@@ -1096,7 +1119,7 @@ function showLogin() {
     const name = $("#lname").value.trim().replace(/\s+/g, " ").slice(0, 24); if (name.length < 2) { $("#lname").focus(); return; }
     if (!PLAYPROF && localStorage.getItem("nimolearn_key") !== "ok") { if ($("#lkey").value.trim() !== ACCESS_KEY) { toast("🔒 Clave de acceso incorrecta"); sfx.bad(); $("#lkey").focus(); return; } localStorage.setItem("nimolearn_key", "ok"); }
     clearInterval(iv);
-    me = Object.assign({ id: myId, coins: 0, done: {}, owned: ["aprendiz"], skin: "aprendiz", world: 0, texts: {}, lives: 3, boss: {} }, fresh ? {} : prev || {}, { name, group: $("#lgroup").value, tone: st.tone, hair: st.hair });
+    me = Object.assign({ id: myId, coins: 0, done: {}, owned: ["aprendiz"], skin: "aprendiz", world: 0, texts: {}, lives: 3, boss: {} }, fresh ? {} : prev || {}, { name, group: $("#lgroup").value, g: st.g, tone: st.tone, hair: st.hair });
     if (imported) Object.assign(me, imported, { name, group: $("#lgroup").value });
     if (me.lives == null) me.lives = 3; me.boss = me.boss || {};
     if (PLAYPROF) { me.allOpen = true; me.owned = SKINS.map(k => k.id); if (!prev) { me.skin = "leyenda"; me.coins = 999; } me.lives = 4; }
@@ -1201,11 +1224,12 @@ if (IS_PROF) { $("#login").classList.add("hide"); showProf(); } else showLogin()
 requestAnimationFrame(loop);
 // ---------- Mi personaje (editar dentro del juego) ----------
 function openProfile() {
-  const st = { tone: me.tone || 0, hair: me.hair || 0 }; let f = 0, iv = null;
+  const st = { tone: me.tone || 0, hair: me.hair || 0, g: me.g || "chico" }; let f = 0, iv = null;
   const code = btoa(unescape(encodeURIComponent(JSON.stringify(me))));
   openModal(`<div class="chead"><span class="tag">Mi personaje</span><h2>✏️ Cambiar mi personaje</h2></div>
   <div class="lgrid"><div class="lcol"><label class="lab">Nombre</label><input id="pfname" maxlength="24" value="${esc(me.name)}">
   <label class="lab">Grupo</label><select id="pfgroup">${GROUPS.map(g => `<option value="${esc(g)}" ${g === me.group ? "selected" : ""}>Grupo ${esc(g)}</option>`).join("")}<option value="otro" ${me.group === "otro" ? "selected" : ""}>Otro</option></select>
+  <label class="lab">Perfil</label><div id="pfgen" class="sws">${genBtns(st.g)}</div>
   <label class="lab">Piel</label><div id="pftone" class="sws">${TONES.map((c, i) => `<button type="button" class="sw ${i === st.tone ? "on" : ""}" style="background:${c}" data-i="${i}"></button>`).join("")}</div>
   <label class="lab">Pelo</label><div id="pfhair" class="sws">${HAIRS.map((c, i) => `<button type="button" class="sw ${i === st.hair ? "on" : ""}" style="background:${c}" data-i="${i}"></button>`).join("")}</div></div>
   <div class="lcol prev"><canvas id="pfprev" width="120" height="120"></canvas><small>El atuendo se cambia en la 👕 Tienda.</small></div></div>
@@ -1214,11 +1238,12 @@ function openProfile() {
   <div class="pf"><input id="pfcode" readonly value="${code}"><button class="btn sm" id="pfcopy">📋 Copiar código</button></div>
   <hr><h3>🆕 Nueva partida</h3><p class="mini">Empieza de cero: se borran tus monedas, retos, mascotas y atuendos.</p><button class="btn sm ghost" id="pfnew">🆕 Empezar una partida nueva</button>`, "wide");
   const pk = $("#pfprev").getContext("2d"); pk.imageSmoothingEnabled = false;
-  const draw = () => { if (!document.body.contains($("#pfprev"))) { clearInterval(iv); return; } pk.setTransform(1, 0, 0, 1, 0, 0); pk.clearRect(0, 0, 120, 120); pk.setTransform(6, 0, 0, 6, 0, 0); drawChar(pk, 2, 3, ["down", "left", "up", "right"][Math.floor(f / 8) % 4], f % 2, lookOf({ tone: st.tone, hair: st.hair, skin: me.skin })); };
+  const draw = () => { if (!document.body.contains($("#pfprev"))) { clearInterval(iv); return; } pk.setTransform(1, 0, 0, 1, 0, 0); pk.clearRect(0, 0, 120, 120); pk.setTransform(6, 0, 0, 6, 0, 0); drawChar(pk, 2, 3, ["down", "left", "up", "right"][Math.floor(f / 8) % 4], f % 2, lookOf({ g: st.g, tone: st.tone, hair: st.hair, skin: me.skin })); };
   iv = setInterval(() => { f++; draw(); }, 220); draw();
   const pick = (box, k) => $(box).onclick = e => { const b = e.target.closest("[data-i]"); if (!b) return; st[k] = +b.dataset.i; $(box).querySelectorAll(".sw").forEach(x => x.classList.toggle("on", x === b)); draw(); };
   pick("#pftone", "tone"); pick("#pfhair", "hair");
-  $("#pfsave").onclick = () => { const n = $("#pfname").value.trim().replace(/\s+/g, " ").slice(0, 24); if (n.length < 2) { toast("Escribe tu nombre"); return; } me.name = n; me.group = $("#pfgroup").value; me.tone = st.tone; me.hair = st.hair; save(); updateHud(); sendPresence(true); renderPlayers(); clearInterval(iv); closeModal(); toast("✔ Personaje actualizado"); };
+  $("#pfgen").onclick = e => { const b = e.target.closest("[data-g]"); if (!b) return; st.g = b.dataset.g; $("#pfgen").querySelectorAll(".gen").forEach(x => x.classList.toggle("on", x === b)); draw(); };
+  $("#pfsave").onclick = () => { const n = $("#pfname").value.trim().replace(/\s+/g, " ").slice(0, 24); if (n.length < 2) { toast("Escribe tu nombre"); return; } me.name = n; me.group = $("#pfgroup").value; me.g = st.g; me.tone = st.tone; me.hair = st.hair; save(); updateHud(); sendPresence(true); renderPlayers(); clearInterval(iv); closeModal(); toast("✔ Personaje actualizado"); };
   $("#pfcopy").onclick = () => { const i = $("#pfcode"); i.select(); try { navigator.clipboard.writeText(i.value); } catch (e) { document.execCommand("copy"); } toast("📋 Código copiado. Guárdalo en un sitio seguro."); };
   let sure = false;
   $("#pfnew").onclick = () => { if (!sure) { sure = true; $("#pfnew").textContent = "⚠️ ¿Seguro? Pulsa otra vez para borrar y empezar"; return; } localStorage.removeItem(LS); location.reload(); };
