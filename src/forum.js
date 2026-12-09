@@ -35,6 +35,7 @@ TOWER.challenges = [
   { id: "9c", type: "recurso", npc: "Pergamino", look: 9, pos: [16, 5],
     title: "La chuleta de los 8 temas",
     text: "DUDA DEL FORO: «¿Cómo aplico cada tema al caso?» Aquí tienes la chuleta. Léela y responde.",
+    links: [{ label: "📄 Supuesto práctico resuelto paso a paso (PDF)", url: "supuesto-resuelto.pdf" }],
     sheet: [
       ["T1", "Si el caso habla de evaluar solo al final o de diversidad → evaluación inicial/continua/final, funciones, inclusión."],
       ["T2", "Si hay actividades memorísticas o descontextualizadas → tarea auténtica con producto y destinatario real."],

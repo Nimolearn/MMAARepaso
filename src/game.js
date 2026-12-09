@@ -349,6 +349,7 @@ function openNimo() {
   const c = crystals(me).length;
   openModal(`<div class="dlg"><img src="${window.FOX_SRC}" class="foxbig"><div class="who">Nimo</div>
   <p>¡Hola, ${esc(me.name)}! Soy Nimo, el zorro de este aula. Hay <b>8 puertas</b>, una por tema, y abajo la <b>Torre de las Dudas</b> con lo que pedisteis en el foro.</p>
+  <p><a class="btn" href="supuesto-resuelto.pdf" target="_blank" rel="noopener" download>📄 Descargar el supuesto práctico resuelto (PDF)</a></p>
   <p>Habla con quien tenga <b style="color:#e63946">!</b>, resuelve situaciones, analiza ejemplos y abre recursos. Los <b>?</b> son vecinos con dudas rápidas. Cada mundo completo te da un 💎.</p>
   <p>Ganas 🪙 resolviendo retos, escribiendo en el chat, ayudando a otros (te pueden dar 🙌) y el profe también reparte. Gástalas en la tienda 👕 de la esquina.</p>
   <p>Llevas <b>${c}/9</b> cristales. ${c >= 8 ? "¡Ya casi eres leyenda!" : "¡A por ellos!"}</p>
@@ -627,7 +628,7 @@ function drawOver(t) {
 }
 function blob(c, cx, cy, rx, ry, off) { c.beginPath(); for (let a = 0; a <= Math.PI * 2 + .01; a += .15) { const r = 1 + Math.sin(a * 5 + off) * .05 + Math.sin(a * 3) * .04; const x = cx + Math.cos(a) * rx * r, y = cy + Math.sin(a) * ry * r; a ? c.lineTo(x, y) : c.moveTo(x, y); } c.fill(); }
 function showOver() {
-  overOn = true; $("#game").classList.add("hide"); $("#over").classList.remove("hide"); MUSIC.play("hub");
+  overOn = true; $("#game").classList.add("hide"); $("#over").classList.remove("hide"); MUSIC.play("map");
   renderOver();
 }
 function renderOver() {
@@ -673,7 +674,7 @@ function gotDM(d) {
   else toast(`💬 <b>${esc(d.fromName)}</b>: ${esc(d.text.slice(0, 60))}`, 4000);
 }
 $("#dmx").onclick = () => { $("#dm").classList.add("hide"); };
-$("#dmform").onsubmit = e => { e.preventDefault(); e.stopPropagation(); const v = $("#dmin").value.trim(); if (!v || !dmWith) return; const d = { from: DMID, fromName: IS_PROF ? "👨‍🏫 Profe" : me.name, to: dmWith.id, toName: dmWith.name, text: v.slice(0, 300), t: now() }; pub("dm", d); (dms[dmWith.id] = dms[dmWith.id] || []).push(d); $("#dmin").value = ""; renderDM(); };
+$("#dmform").onsubmit = e => { e.preventDefault(); e.stopPropagation(); const v = $("#dmin").value.trim(); if (!v || !dmWith) return; const d = { from: DMID, fromName: IS_PROF ? "👨‍🏫 Profe" : (PLAYPROF ? "👨‍🏫 " : "") + me.name, to: dmWith.id, toName: dmWith.name, text: v.slice(0, 300), t: now() }; pub("dm", d); (dms[dmWith.id] = dms[dmWith.id] || []).push(d); $("#dmin").value = ""; renderDM(); };
 $("#dmin").addEventListener("keydown", e => e.stopPropagation());
 $("#bVoice") && ($("#bVoice").onclick = () => { if (voice.on) voiceStop(); else voiceStart(false); });
 
