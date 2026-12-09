@@ -836,20 +836,21 @@ setMuted(localStorage.getItem("nimolearn_mute") !== "0");
 let mq = null, online = false;
 const myId = IS_PROF ? "profe-" + uid() : PLAYPROF ? "profe-juega" : ((load() && load().id) || uid());
 const DMID = (IS_PROF || PLAYPROF) ? "profe" : myId;
+const MQS = [], seenM = new Set();
 function connect() {
   if (mq) { sendPresence(true); pub("hi", { id: myId }); return; }
-  let bi = 0;
-  const tryB = () => {
-    const url = BROKERS[bi % BROKERS.length]; bi++;
-    try {
-      mq = mqtt.connect(url, { clientId: "nl_" + uid(), clean: true, keepalive: 30, reconnectPeriod: 0, connectTimeout: 8000 });
-    } catch (e) { return setTimeout(tryB, 1500); }
-    mq.on("connect", () => { online = true; setNet(true); mq.subscribe(BASE + "/#"); mq.subscribe(`nimolearn/v1/cfg-${SALA}`); sendPresence(true); pub("hi", { id: myId }); if (IS_PROF) mq.publish(BASE + "/prof", JSON.stringify({ cmd: "hello" })); });
-    mq.on("message", (topic, payload) => { let d; try { d = JSON.parse(payload.toString()); } catch (e) { return; } if (topic === `nimolearn/v1/cfg-${SALA}`) return onMsg("cfg", d); onMsg(topic.slice(BASE.length + 1), d); });
-    const down = () => { if (!online && mq._tried) return; mq._tried = true; online = false; setNet(false); try { mq.end(true); } catch (e) {} setTimeout(tryB, 2500); };
-    mq.on("close", down); mq.on("error", down);
-  };
-  tryB();
+  // Conexión a LOS DOS servidores a la vez: así todos se ven aunque uno falle
+  mq = { publish(t, str, o) { try { const d = JSON.parse(str); d._m = uid() + uid(); str = JSON.stringify(d); } catch (e) {} MQS.forEach(c => { if (c.connected) c.publish(t, str, o || {}); }); } };
+  const CFGT = `nimolearn/v1/cfg-${SALA}`;
+  const upd = () => { const was = online; online = MQS.some(c => c.connected); setNet(online); return was; };
+  BROKERS.forEach(url => {
+    let c;
+    try { c = mqtt.connect(url, { clientId: "nl_" + uid(), clean: true, keepalive: 30, reconnectPeriod: 3000, connectTimeout: 8000 }); } catch (e) { return; }
+    MQS.push(c);
+    c.on("connect", () => { c.subscribe(BASE + "/#"); c.subscribe(CFGT); upd(); setTimeout(() => { sendPresence(true); pub("hi", { id: myId }); if (IS_PROF) mq.publish(BASE + "/prof", JSON.stringify({ cmd: "hello" })); }, 300); });
+    c.on("message", (topic, payload) => { let d; try { d = JSON.parse(payload.toString()); } catch (e) { return; } if (d && d._m) { if (seenM.has(d._m)) return; seenM.add(d._m); if (seenM.size > 4000) seenM.clear(); } if (topic === CFGT) return onMsg("cfg", d); onMsg(topic.slice(BASE.length + 1), d); });
+    c.on("close", upd); c.on("offline", upd); c.on("error", () => {});
+  });
 }
 function setNet(on) { const e = $("#net"); if (e) { e.textContent = on ? "● en línea" : "○ conectando..."; e.className = on ? "on" : ""; } }
 function pub(sub, obj) { if (mq && online) mq.publish(BASE + "/" + sub, JSON.stringify(obj)); }

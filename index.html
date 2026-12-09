@@ -1371,7 +1371,7 @@ if (Q.has("profe")) document.querySelectorAll("#game #chatlog, #game #tiles, #ga
 const SALA = (Q.get("sala") || "repaso-final").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30) || "repaso-final";
 const IS_PROF = Q.has("profe");
 const PLAYPROF = !IS_PROF && Q.has("jugarprofe");
-const BUILD = "NLB1796832789";
+const BUILD = "NLB1796833316";
 // Si hay una versión nueva publicada, avisar para recargar (evita versiones viejas en caché)
 setInterval(async () => { if (location.protocol !== "https:") return; try { const t = await fetch(location.pathname + "?nocache=" + Date.now(), { cache: "no-store" }).then(r => r.text()); const m = t.match(/NLB(\d{9,})/); if (m && "NLB" + m[1] !== BUILD && !document.querySelector("#upd")) { document.body.insertAdjacentHTML("beforeend", `<div id="upd" style="position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:70;background:#ffd84a;border:3px solid #22202b;padding:8px 12px;font-family:monospace;box-shadow:4px 4px 0 #22202b">✨ Hay una versión nueva del juego <button class="btn sm" onclick="location.reload()">Actualizar</button></div>`); } } catch (e) {} }, 60000);
 const PROF_PIN = "nimo2026";
@@ -2202,20 +2202,21 @@ setMuted(localStorage.getItem("nimolearn_mute") !== "0");
 let mq = null, online = false;
 const myId = IS_PROF ? "profe-" + uid() : PLAYPROF ? "profe-juega" : ((load() && load().id) || uid());
 const DMID = (IS_PROF || PLAYPROF) ? "profe" : myId;
+const MQS = [], seenM = new Set();
 function connect() {
   if (mq) { sendPresence(true); pub("hi", { id: myId }); return; }
-  let bi = 0;
-  const tryB = () => {
-    const url = BROKERS[bi % BROKERS.length]; bi++;
-    try {
-      mq = mqtt.connect(url, { clientId: "nl_" + uid(), clean: true, keepalive: 30, reconnectPeriod: 0, connectTimeout: 8000 });
-    } catch (e) { return setTimeout(tryB, 1500); }
-    mq.on("connect", () => { online = true; setNet(true); mq.subscribe(BASE + "/#"); mq.subscribe(`nimolearn/v1/cfg-${SALA}`); sendPresence(true); pub("hi", { id: myId }); if (IS_PROF) mq.publish(BASE + "/prof", JSON.stringify({ cmd: "hello" })); });
-    mq.on("message", (topic, payload) => { let d; try { d = JSON.parse(payload.toString()); } catch (e) { return; } if (topic === `nimolearn/v1/cfg-${SALA}`) return onMsg("cfg", d); onMsg(topic.slice(BASE.length + 1), d); });
-    const down = () => { if (!online && mq._tried) return; mq._tried = true; online = false; setNet(false); try { mq.end(true); } catch (e) {} setTimeout(tryB, 2500); };
-    mq.on("close", down); mq.on("error", down);
-  };
-  tryB();
+  // Conexión a LOS DOS servidores a la vez: así todos se ven aunque uno falle
+  mq = { publish(t, str, o) { try { const d = JSON.parse(str); d._m = uid() + uid(); str = JSON.stringify(d); } catch (e) {} MQS.forEach(c => { if (c.connected) c.publish(t, str, o || {}); }); } };
+  const CFGT = `nimolearn/v1/cfg-${SALA}`;
+  const upd = () => { const was = online; online = MQS.some(c => c.connected); setNet(online); return was; };
+  BROKERS.forEach(url => {
+    let c;
+    try { c = mqtt.connect(url, { clientId: "nl_" + uid(), clean: true, keepalive: 30, reconnectPeriod: 3000, connectTimeout: 8000 }); } catch (e) { return; }
+    MQS.push(c);
+    c.on("connect", () => { c.subscribe(BASE + "/#"); c.subscribe(CFGT); upd(); setTimeout(() => { sendPresence(true); pub("hi", { id: myId }); if (IS_PROF) mq.publish(BASE + "/prof", JSON.stringify({ cmd: "hello" })); }, 300); });
+    c.on("message", (topic, payload) => { let d; try { d = JSON.parse(payload.toString()); } catch (e) { return; } if (d && d._m) { if (seenM.has(d._m)) return; seenM.add(d._m); if (seenM.size > 4000) seenM.clear(); } if (topic === CFGT) return onMsg("cfg", d); onMsg(topic.slice(BASE.length + 1), d); });
+    c.on("close", upd); c.on("offline", upd); c.on("error", () => {});
+  });
 }
 function setNet(on) { const e = $("#net"); if (e) { e.textContent = on ? "● en línea" : "○ conectando..."; e.className = on ? "on" : ""; } }
 function pub(sub, obj) { if (mq && online) mq.publish(BASE + "/" + sub, JSON.stringify(obj)); }
