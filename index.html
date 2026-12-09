@@ -1371,7 +1371,7 @@ if (Q.has("profe")) document.querySelectorAll("#game #chatlog, #game #tiles, #ga
 const SALA = (Q.get("sala") || "repaso-final").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30) || "repaso-final";
 const IS_PROF = Q.has("profe");
 const PLAYPROF = !IS_PROF && Q.has("jugarprofe");
-const BUILD = "NLB1796833778";
+const BUILD = "NLB1796834063";
 // Si hay una versión nueva publicada, avisar para recargar (evita versiones viejas en caché)
 setInterval(async () => { if (location.protocol !== "https:") return; try { const t = await fetch(location.pathname + "?nocache=" + Date.now(), { cache: "no-store" }).then(r => r.text()); const m = t.match(/NLB(\d{9,})/); if (m && "NLB" + m[1] !== BUILD && !document.querySelector("#upd")) { document.body.insertAdjacentHTML("beforeend", `<div id="upd" style="position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:70;background:#ffd84a;border:3px solid #22202b;padding:8px 12px;font-family:monospace;box-shadow:4px 4px 0 #22202b">✨ Hay una versión nueva del juego <button class="btn sm" onclick="location.reload()">Actualizar</button></div>`); } } catch (e) {} }, 60000);
 const PROF_PIN = "nimo2026";
@@ -2307,7 +2307,10 @@ $("#bChat") && ($("#bChat").onclick = () => { document.body.classList.toggle("si
 
 // ---------- Voz y cámara (WebRTC con PeerJS) ----------
 const voice = { on: false, cam: false, stream: null, peer: null, peerId: null, calls: {} };
+// Solo UNA pestaña por ordenador con la voz: evita oírse a uno mismo / voz doble
+const TAB = uid(); let vbc = null; try { vbc = new BroadcastChannel("nimolearn-voz"); vbc.onmessage = e => { if (e.data && e.data.on && e.data.tab !== TAB && voice.on) { voiceStop(); toast("🎧 La voz se ha pasado a tu otra pestaña del juego (solo puede estar en una)", 5000); } }; } catch (e) {}
 async function voiceStart(cam) {
+  if (vbc) vbc.postMessage({ on: true, tab: TAB });
   try {
     voice.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: cam ? { width: 320, height: 240 } : false });
   } catch (e) { toast("No se pudo acceder al micro/cámara. Revisa los permisos del navegador."); return; }
@@ -2340,7 +2343,7 @@ function hookCall(call, pid) {
 function voiceRoomOf(o) { return o.world; }
 let profVoiceWorld = 0;
 function myVoiceRoom() { return IS_PROF ? profVoiceWorld : world; }
-const VR = 1; // radio de voz en casillas (las 8 de alrededor)
+const VR = 2; // radio de voz en casillas (2 alrededor)
 function vdist(o) { return Math.max(Math.abs(o.x - player.x), Math.abs(o.y - player.y)); }
 function inEar(o) { if (IS_PROF || o.prof) return true; return vdist(o) <= (voice.calls[o.peer] ? VR + 1 : VR); }
 function voiceSync() {
@@ -2367,7 +2370,7 @@ function removeTile(id) { const t = document.querySelector(`#tiles [data-t="${CS
 function updateVoiceUI() {
   const st = $("#vstate"); if (!st) return;
   const room = myVoiceRoom();
-  st.innerHTML = IS_PROF ? (voice.on ? `En la sala de <b>${esc(room ? WBYID[room].name : "Aula Nimo")}</b>` : `Únete a la sala de un mundo.`) : voice.on ? `🎧 <b>Voz por cercanía activada</b> ${voice.cam ? "(con cámara)" : ""}. Oyes a quien esté pegado a ti, en las casillas de tu recuadro azul. Si te alejas, deja de oírse. Al profe se le oye en todo el mundo.` : `Activa la voz y acércate a alguien para hablar: se oye a quien esté en las casillas de alrededor.`;
+  st.innerHTML = IS_PROF ? (voice.on ? `En la sala de <b>${esc(room ? WBYID[room].name : "Aula Nimo")}</b>` : `Únete a la sala de un mundo.`) : voice.on ? `🎧 <b>Voz por cercanía activada</b> ${voice.cam ? "(con cámara)" : ""}. Oyes a quien esté dentro de tu recuadro azul (2 casillas a tu alrededor). Si te alejas, deja de oírse. Al profe se le oye en todo el mundo.` : `Activa la voz y acércate a alguien para hablar: se oye a quien esté a 2 casillas o menos.`;
   const bm = $("#bMic"); if (bm) { bm.style.display = voice.on ? "" : "none"; const a = voice.stream && voice.stream.getAudioTracks()[0]; bm.textContent = a && !a.enabled ? "🔇 Micro: NO" : "🎙️ Micro: SÍ"; }
   const bv = $("#bVoice"); if (bv) { bv.textContent = voice.on ? "🎧 Voz: SÍ" : "🎧 Voz: NO"; bv.classList.toggle("ghost", !voice.on); }
   $("#vjoin").style.display = voice.on ? "none" : ""; $("#vjoincam").style.display = voice.on ? "none" : ""; $("#vleave").style.display = voice.on ? "" : "none";

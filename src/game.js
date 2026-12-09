@@ -941,7 +941,10 @@ $("#bChat") && ($("#bChat").onclick = () => { document.body.classList.toggle("si
 
 // ---------- Voz y cámara (WebRTC con PeerJS) ----------
 const voice = { on: false, cam: false, stream: null, peer: null, peerId: null, calls: {} };
+// Solo UNA pestaña por ordenador con la voz: evita oírse a uno mismo / voz doble
+const TAB = uid(); let vbc = null; try { vbc = new BroadcastChannel("nimolearn-voz"); vbc.onmessage = e => { if (e.data && e.data.on && e.data.tab !== TAB && voice.on) { voiceStop(); toast("🎧 La voz se ha pasado a tu otra pestaña del juego (solo puede estar en una)", 5000); } }; } catch (e) {}
 async function voiceStart(cam) {
+  if (vbc) vbc.postMessage({ on: true, tab: TAB });
   try {
     voice.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: cam ? { width: 320, height: 240 } : false });
   } catch (e) { toast("No se pudo acceder al micro/cámara. Revisa los permisos del navegador."); return; }
@@ -974,7 +977,7 @@ function hookCall(call, pid) {
 function voiceRoomOf(o) { return o.world; }
 let profVoiceWorld = 0;
 function myVoiceRoom() { return IS_PROF ? profVoiceWorld : world; }
-const VR = 1; // radio de voz en casillas (las 8 de alrededor)
+const VR = 2; // radio de voz en casillas (2 alrededor)
 function vdist(o) { return Math.max(Math.abs(o.x - player.x), Math.abs(o.y - player.y)); }
 function inEar(o) { if (IS_PROF || o.prof) return true; return vdist(o) <= (voice.calls[o.peer] ? VR + 1 : VR); }
 function voiceSync() {
@@ -1001,7 +1004,7 @@ function removeTile(id) { const t = document.querySelector(`#tiles [data-t="${CS
 function updateVoiceUI() {
   const st = $("#vstate"); if (!st) return;
   const room = myVoiceRoom();
-  st.innerHTML = IS_PROF ? (voice.on ? `En la sala de <b>${esc(room ? WBYID[room].name : "Aula Nimo")}</b>` : `Únete a la sala de un mundo.`) : voice.on ? `🎧 <b>Voz por cercanía activada</b> ${voice.cam ? "(con cámara)" : ""}. Oyes a quien esté pegado a ti, en las casillas de tu recuadro azul. Si te alejas, deja de oírse. Al profe se le oye en todo el mundo.` : `Activa la voz y acércate a alguien para hablar: se oye a quien esté en las casillas de alrededor.`;
+  st.innerHTML = IS_PROF ? (voice.on ? `En la sala de <b>${esc(room ? WBYID[room].name : "Aula Nimo")}</b>` : `Únete a la sala de un mundo.`) : voice.on ? `🎧 <b>Voz por cercanía activada</b> ${voice.cam ? "(con cámara)" : ""}. Oyes a quien esté dentro de tu recuadro azul (2 casillas a tu alrededor). Si te alejas, deja de oírse. Al profe se le oye en todo el mundo.` : `Activa la voz y acércate a alguien para hablar: se oye a quien esté a 2 casillas o menos.`;
   const bm = $("#bMic"); if (bm) { bm.style.display = voice.on ? "" : "none"; const a = voice.stream && voice.stream.getAudioTracks()[0]; bm.textContent = a && !a.enabled ? "🔇 Micro: NO" : "🎙️ Micro: SÍ"; }
   const bv = $("#bVoice"); if (bv) { bv.textContent = voice.on ? "🎧 Voz: SÍ" : "🎧 Voz: NO"; bv.classList.toggle("ghost", !voice.on); }
   $("#vjoin").style.display = voice.on ? "none" : ""; $("#vjoincam").style.display = voice.on ? "none" : ""; $("#vleave").style.display = voice.on ? "" : "none";
