@@ -710,7 +710,7 @@ function drawOver(t) {
 }
 function blob(c, cx, cy, rx, ry, off) { c.beginPath(); for (let a = 0; a <= Math.PI * 2 + .01; a += .15) { const r = 1 + Math.sin(a * 5 + off) * .05 + Math.sin(a * 3) * .04; const x = cx + Math.cos(a) * rx * r, y = cy + Math.sin(a) * ry * r; a ? c.lineTo(x, y) : c.moveTo(x, y); } c.fill(); }
 function showOver() {
-  overOn = true; $("#game").classList.add("hide"); $("#over").classList.remove("hide"); MUSIC.play("map");
+  overOn = true; document.body.classList.remove("ingame"); $("#game").classList.add("hide"); $("#over").classList.remove("hide"); MUSIC.play("map");
   renderOver();
 }
 function renderOver() {
@@ -734,6 +734,7 @@ function renderOver() {
   });
 }
 function leaveOver(arrived) {
+  document.body.classList.add("ingame");
   overOn = false; $("#over").classList.add("hide"); $("#game").classList.remove("hide"); updateHud(); playMusic(); sfx.door();
   if (arrived && world) { toast(`<b>${esc(WBYID[world].name)}</b><br><small>${esc(WBYID[world].tema)}</small>`); dialog(WBYID[world].intro, WBYID[world].name); }
   if (firstTime) { firstTime = false; setTimeout(openNimo, 300); }
