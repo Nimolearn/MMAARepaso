@@ -1299,7 +1299,7 @@ function drawExpr(c, X, Y, dir, L) {
   const C = L.shirt, Cc = shade(L.shirt, -.28);
   const hideL = () => { if (front) { P(1, 11, 1, 2, O); P(2, 11, 1, 2, C); P(1, 13, 2, 1, O); } };
   const hideR = () => { if (front) { P(14, 11, 1, 2, O); P(13, 11, 1, 2, C); P(13, 13, 2, 1, O); } };
-  const armUp = (side, lift) => { const x = side === "L" ? -1 : 15; P(x - 1, 7 - lift, 3, 5 + lift, O); P(x, 8 - lift, 1, 3 + lift, C); P(x - 1, 4 - lift, 3, 4, O); P(x, 5 - lift, 1, 2, S); };
+  const armUp = (side, lift) => { const x = side === "L" ? 0 : 15; P(x - 1, 9 - lift, 3, 3 + lift, O); P(x, 9 - lift, 1, 2 + lift, C); P(x - 1, 6 - lift, 3, 3, O); P(x, 7 - lift, 1, 1, S); };
   if (e === "love") { eyes("happy"); mouth("smile"); blush(); const b = Math.sin(t / 150) * 1.5; c.save(); c.font = "8px sans-serif"; c.fillText("❤", X + 12, Y - 1 + b); c.restore(); }
   else if (e === "laugh") { eyes("closed"); mouth("open"); blush(); if (front && Math.floor(t / 300) % 2) { P(2, 7, 1, 2, "#7fd0ff"); P(13, 7, 1, 2, "#7fd0ff"); } }
   else if (e === "clap") { hideL(); hideR(); eyes("happy"); mouth("smile"); const g = Math.floor(t / 110) % 2; hand(g ? 6 : 4, 10); hand(g ? 8 : 10, 10); if (g) { P(7, 8, 2, 1, "#ffd84a"); } }
@@ -1428,7 +1428,7 @@ if (Q.has("profe")) document.querySelectorAll("#game #chatlog, #game #tiles, #ga
 const SALA = (Q.get("sala") || "repaso-final").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30) || "repaso-final";
 const IS_PROF = Q.has("profe");
 const PLAYPROF = !IS_PROF && Q.has("jugarprofe");
-const BUILD = "NLB1796840773";
+const BUILD = "NLB1796840860";
 // Si hay una versión nueva publicada, avisar para recargar (evita versiones viejas en caché)
 setInterval(async () => { if (location.protocol !== "https:") return; try { const t = await fetch(location.pathname + "?nocache=" + Date.now(), { cache: "no-store" }).then(r => r.text()); const m = t.match(/NLB(\d{9,})/); if (m && "NLB" + m[1] !== BUILD && !document.querySelector("#upd")) { document.body.insertAdjacentHTML("beforeend", `<div id="upd" style="position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:70;background:#ffd84a;border:3px solid #22202b;padding:8px 12px;font-family:monospace;box-shadow:4px 4px 0 #22202b">✨ Hay una versión nueva del juego <button class="btn sm" onclick="location.reload()">Actualizar</button></div>`); } } catch (e) {} }, 60000);
 const PROF_PIN = "nimo2026";
@@ -2666,16 +2666,11 @@ function mentionBox(inp) {
 }
 mentionBox($("#chatin")); mentionBox($("#pchatin"));
 // ---------- Guía del tema (enlaces al campus) ----------
-function guideLinks(w) { const W = WBYID[w], L = [];
-  if (CAMPUS.pdfs && CAMPUS.pdfs[w]) L.push(`<a class="btn" href="${CAMPUS.pdfs[w]}" target="_blank" rel="noopener">📄 Tema ${w} (descarga)</a>`);
-  if (CAMPUS.videos[w]) L.push(`<a class="btn" href="${CAMPUS.videos[w]}" target="_blank" rel="noopener">🎬 Vídeo del tema ${w}</a>`);
-  L.push(`<a class="btn ghost" href="${CAMPUS.temas}" target="_blank" rel="noopener">📚 Leer el tema ${w} en el campus</a>`);
-  (CAMPUS.clasePdfs && CAMPUS.clasePdfs[w] || []).forEach(x => L.push(`<a class="btn ghost" href="${x.url}" target="_blank" rel="noopener">📄 ${esc(x.label)}</a>`));
-  return `<div class="gcard"><h3>${w}. ${esc(W.name)}</h3><p class="mini">${esc(W.tema)}</p><div class="glinks">${L.join("")}</div></div>`; }
 function openGuide() {
   const w = world && world <= 8 ? world : 0;
-  const common = `<div class="glinks"><a class="btn ghost" href="${CAMPUS.temas}" target="_blank" rel="noopener">📚 Todos los temas</a><a class="btn ghost" href="${CAMPUS.docs}" target="_blank" rel="noopener">📁 Documentación</a><a class="btn ghost" href="${CAMPUS.clases}" target="_blank" rel="noopener">🎥 Clases grabadas</a><a class="btn ghost" href="supuesto-resuelto.pdf" target="_blank" rel="noopener">📝 Supuesto resuelto (PDF)</a></div>`;
-  openModal(`<div class="chead"><span class="tag">Guía</span><h2>📖 Guía para repasar</h2></div><p class="mini">Abre el material del campus en otra pestaña (necesitas tener la sesión del campus iniciada).</p>${w ? guideLinks(w) + "<hr>" : ""}${common}<hr><h3>Todos los temas</h3>${[1, 2, 3, 4, 5, 6, 7, 8].filter(x => x !== w).map(guideLinks).join("")}`, "wide");
+  openModal(`<div class="chead"><span class="tag">Guía</span><h2>📖 Guía para repasar</h2></div><p class="mini">Se abre en otra pestaña. Necesitas tener la sesión del campus iniciada.</p>
+  <div class="glinks"><a class="btn" href="${CAMPUS.clases}" target="_blank" rel="noopener">🎥 Clases grabadas</a><a class="btn" href="supuesto-resuelto.pdf" target="_blank" rel="noopener">📝 Supuesto resuelto (PDF)</a><a class="btn" href="${CAMPUS.temas}" target="_blank" rel="noopener">📚 Todos los temas</a></div>
+  ${w ? `<div class="gcard"><h3>${esc(WBYID[w].name)}</h3><div class="glinks"><a class="btn" href="${CAMPUS.temas}" target="_blank" rel="noopener">📖 Leer el tema ${w} en el campus</a></div></div>` : ""}`);
 }
 $("#bGuide") && ($("#bGuide").onclick = openGuide);
 // ---------- Estados de ánimo y emojis ----------
