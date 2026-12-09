@@ -563,3 +563,47 @@ const PETS = [
   { id: "bip", name: "Bip", price: 480, power: "remove", desc: "Tacha una opción incorrecta en cada reto." },
   { id: "chispa", name: "Jeyu", price: 640, power: "heal", desc: "Recupera 1 ❤️ cada vez que superas un reto." }
 ];
+
+// Casos prácticos elaborados (3 opciones, una correcta). Sirven en los mundos (NPC «Caso práctico») y en los minijuegos.
+const CASOS = {
+  1: [
+    { q: "Marta empieza una unidad de fracciones en 5.º. Quiere saber de qué parte su grupo antes de planificar. ¿Qué hace mejor?", o: ["Pasa un KPSI y una pregunta abierta con un dibujo, y con eso ajusta las primeras sesiones.", "Pone un examen corto y usa la nota como 10 % de la evaluación final.", "Empieza por el tema 1 del libro, ya que todos lo han visto el curso pasado."], ok: 0, fb: "Evaluación inicial con función diagnóstica: recoge evidencias para decidir, no para calificar." },
+    { q: "A mitad de un proyecto, Luis ve que medio grupo no entiende el concepto clave. ¿Qué función de la evaluación debería activar?", o: ["La reguladora: reajusta la enseñanza ya, con una explicación distinta y una tarea de refuerzo.", "La sumativa: lo apunta para bajar la nota final a quien no lo entienda.", "Ninguna: espera al examen final para comprobar si lo han entendido."], ok: 0, fb: "Evaluar durante el proceso sirve para regular a tiempo (recoger → analizar → decidir)." },
+    { q: "¿Cuál de estas prácticas convierte la evaluación en formadora?", o: ["El alumnado usa los criterios para revisar su borrador y decide qué mejorar antes de entregarlo.", "La profesora corrige todo con bolígrafo rojo y devuelve la nota.", "Se hace un test final con preguntas cerradas para todo el grupo."], ok: 0, fb: "Formadora = el alumnado se apropia de los criterios y autorregula su aprendizaje." }
+  ],
+  2: [
+    { q: "Hay que evaluar la competencia matemática en un 6.º. ¿Qué tarea es más auténtica?", o: ["Presupuestar la excursión de fin de curso con precios reales y presentarlo a la dirección.", "Resolver 20 operaciones con decimales de la página 54.", "Copiar las reglas de la suma de decimales en el cuaderno."], ok: 0, fb: "Problema real, producto con sentido y destinatario real: eso es una tarea auténtica." },
+    { q: "Un docente dice: «Mi tarea es competencial porque es en grupo». ¿Qué le falta casi seguro?", o: ["Un contexto real y que el alumnado movilice conocimientos, destrezas y actitudes para resolver algo.", "Más tiempo de clase para hacerla.", "Una nota numérica para cada miembro del grupo."], ok: 0, fb: "Agrupamiento ≠ competencia. Lo clave es movilizar saberes en una situación real." },
+    { q: "En una tarea sobre el consumo de agua del centro, ¿qué criterio de evaluación está bien formulado?", o: ["Analiza datos reales de consumo y propone medidas justificadas para reducirlo.", "Trabaja bien y se porta bien en clase.", "Sabe el tema del agua."], ok: 0, fb: "Un criterio observable y ligado a la competencia; «trabaja bien» o «sabe» no se pueden evaluar con evidencias." }
+  ],
+  3: [
+    { q: "Ana quiere valorar por separado la argumentación, la estructura y la ortografía de un texto. ¿Qué instrumento le encaja?", o: ["Una rúbrica analítica, con niveles de logro descritos para cada criterio.", "Una rúbrica holística con una sola nota global.", "Una lista de cotejo de sí/no sobre la portada."], ok: 0, fb: "Analítica = por criterios. Da información detallada para el feedback." },
+    { q: "¿Cuándo es más útil compartir la rúbrica con el alumnado?", o: ["Al inicio de la tarea, para que sepan qué se espera y puedan autorregularse.", "Solo al final, junto con la nota.", "Nunca, porque así no copian los criterios."], ok: 0, fb: "Compartida desde el inicio, la rúbrica tiene un uso formativo." },
+    { q: "Un docente evalúa una exposición oral solo con un examen escrito de teoría. ¿Qué falla?", o: ["La coherencia: el instrumento no recoge evidencias de lo que se quiere evaluar.", "Que el examen es demasiado corto.", "Nada, el examen escrito vale para cualquier cosa."], ok: 0, fb: "Coherencia propósito ↔ estrategia ↔ instrumento." }
+  ],
+  4: [
+    { q: "En un ABP los equipos van a coevaluarse por primera vez. ¿Qué hace que salga bien?", o: ["Practicar antes con un ejemplo y una rúbrica compartida, con preguntas guía para dar comentarios.", "Que cada uno ponga una nota del 1 al 10 a sus compañeros sin más.", "Que lo hagan en secreto y la nota cuente un 50 %."], ok: 0, fb: "La coevaluación se entrena: criterios compartidos, modelo y preguntas guía." },
+    { q: "Al final de un trimestre gamificado, ¿qué estrategia fomenta mejor la autoevaluación crítica?", o: ["Un diario reflexivo o un DAFO personal sobre su propio proceso, con metas para el siguiente.", "Una encuesta de satisfacción con caritas.", "Que el docente lea en voz alta las notas de todos."], ok: 0, fb: "Reflexión crítica sobre el propio proceso (DAFO, 3R, diarios)." },
+    { q: "Un alumno se pone un 10 en todo en la autoevaluación. ¿Qué hace la docente?", o: ["Contrasta su valoración con evidencias y con la rúbrica en una breve conversación.", "Le pone un 0 por exagerar.", "Acepta el 10 sin más, porque es su opinión."], ok: 0, fb: "La autoevaluación se contrasta con evidencias y criterios: así aprende a ajustarla." }
+  ],
+  5: [
+    { q: "¿Cuál de estos comentarios es un feedback más eficaz para un informe?", o: ["Tus datos están bien recogidos; te falta explicar qué significan. Añade una conclusión por cada gráfica.", "¡Muy bien! Sigue así.", "Regular. Un 6."], ok: 0, fb: "Específico, sobre lo logrado y lo que falta, con un próximo paso (feed-forward)." },
+    { q: "Pablo da feedback detallado, pero el alumnado lo lee y lo olvida. ¿Qué cambio funcionaría mejor?", o: ["Dejar tiempo en clase para que usen el feedback y mejoren la tarea antes de la entrega final.", "Escribir comentarios todavía más largos.", "Dar el feedback solo al terminar el trimestre."], ok: 0, fb: "El feedback hay que poder usarlo: si no hay oportunidad de mejora, no regula." },
+    { q: "«¿Adónde voy?», «¿cómo voy?» y «¿qué hago después?» corresponden a…", o: ["Feed-up, feedback y feed-forward.", "Evaluación inicial, final y extraordinaria.", "Autoevaluación, coevaluación y heteroevaluación."], ok: 0, fb: "Modelo de las tres preguntas del feedback (Hattie y Timperley)." }
+  ],
+  6: [
+    { q: "En un aula gamificada todos acumulan insignias, pero no mejoran. ¿Qué cambiarías?", o: ["Ligar cada insignia a un criterio de aprendizaje y a evidencias concretas de logro.", "Dar más puntos para que se motiven más.", "Quitar las insignias y volver al examen."], ok: 0, fb: "Gamificar es evaluar: los elementos de juego deben ir ligados a criterios." },
+    { q: "Para planificar un proyecto gamificado con sentido, ¿qué herramienta te ayuda?", o: ["El Gamification Model Canvas.", "Un ranking público semanal.", "Una plantilla de examen tipo test."], ok: 0, fb: "El Canvas ordena objetivos, perfiles, mecánicas, dinámicas y recursos." },
+    { q: "Hay un ranking y los últimos se desconectan. ¿Qué haces?", o: ["Ofrecer retos a distintos ritmos, progreso individual y logros por mejora, no solo por posición.", "Hacer el ranking más grande y visible.", "Castigar con puntos negativos a los últimos."], ok: 0, fb: "Adaptar a perfiles y ritmos; que la mecánica no excluya." }
+  ],
+  7: [
+    { q: "El ticket de salida muestra que el 70 % confunde área y perímetro. ¿Qué decisión tomas?", o: ["Reorientar la siguiente sesión con una actividad específica sobre esa confusión.", "Seguir con el temario; ya lo estudiarán para el examen.", "Bajar la nota a ese 70 %."], ok: 0, fb: "Los datos solo valen si se usan para decidir: avanzar, reforzar o reorientar." },
+    { q: "¿Qué técnica te da evidencias rápidas en mitad de una clase?", o: ["Una pregunta bisagra con opciones que delaten los errores típicos.", "Un trabajo trimestral.", "Una entrevista a las familias."], ok: 0, fb: "Pregunta bisagra: diagnóstico inmediato para decidir sobre la marcha." },
+    { q: "¿Cuál es una buena forma de conocer las ideas previas antes de empezar?", o: ["Un verdadero/falso argumentado o una rutina 3-2-1.", "Un examen final del tema.", "Una rúbrica de exposición oral."], ok: 0, fb: "KPSI, Q-SORT, V/F argumentado o 3-2-1 sirven para diagnosticar." }
+  ],
+  8: [
+    { q: "Diseñas el plan de evaluación de una situación de aprendizaje. ¿Por dónde empiezas?", o: ["Por los objetivos y criterios, conociendo bien al grupo; luego eliges tareas e instrumentos coherentes.", "Por elegir el instrumento que te guste más.", "Por fijar la fecha del examen."], ok: 0, fb: "Plan integral: objetivos ↔ tareas ↔ criterios ↔ instrumentos ↔ competencias." },
+    { q: "Hay alumnado con dislexia en el grupo. ¿Qué medida es coherente con el DUA en la evaluación?", o: ["Mantener los criterios y ofrecer varias formas de demostrar lo aprendido (oral, visual, escrita).", "Rebajar los criterios solo para ese alumnado.", "Evaluarlo igual, sin ninguna adaptación."], ok: 0, fb: "DUA: múltiples formas de acción y expresión, sin rebajar lo que se evalúa." },
+    { q: "¿Qué combinación de instrumentos da una visión más completa del aprendizaje?", o: ["Portafolio, observación con rúbrica y coevaluación, en distintos momentos.", "Solo un examen final.", "Solo la nota de los deberes."], ok: 0, fb: "Combinar instrumentos, agentes y momentos (inicio, proceso y final)." }
+  ]
+};

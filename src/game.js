@@ -95,7 +95,7 @@ const mapCache = {};
 function getMap(wid) {
   if (mapCache[wid]) return mapCache[wid];
   let m;
-  if (wid === 0) m = buildHub(); else if (wid === 10) m = buildPatio(); else { m = buildWorld(WBYID[wid]); addExtras(m, WBYID[wid]); if (MISIONES[wid]) addMision(m); }
+  if (wid === 0) m = buildHub(); else if (wid === 10) m = buildPatio(); else { m = buildWorld(WBYID[wid]); addExtras(m, WBYID[wid]); if (MISIONES[wid]) addMision(m); if (CASOS[wid]) addCaso(m); }
   return (mapCache[wid] = m);
 }
 function buildHub() {
@@ -238,6 +238,7 @@ function drawNPC(c, n, t) {
   const X = n.x * T, Y = n.y * T;
   if (n.kind === "obst") return drawObst(c, n, t);
   if (n.kind === "mision") return drawMisionNpc(c, n, t);
+  if (n.kind === "caso") { drawChar(c, X, Y, "down", 0, NPC_LOOKS[3] || NPC_LOOKS[1]); if (casoNext(world) >= 0) bubble(c, X, Y, "!", t); return; }
   if (n.kind === "sign2") { R(c, "#1b1730", X + 2, Y + 2, 12, 9); R(c, "#c98b3a", X + 3, Y + 3, 10, 7); R(c, "#1b1730", X + 7, Y + 11, 2, 5); R(c, "#fff", X + 5, Y + 5, 6, 1); R(c, "#fff", X + 5, Y + 7, 4, 1); return; }
   if (n.kind === "nimo") { drawFox(c, X, Y, t); return bubble(c, X, Y, "?", t); }
   if (n.kind === "shop") { R(c, OUT, X - 2, Y + 4, 20, 12); R(c, "#d63a3a", X - 1, Y + 5, 18, 3); R(c, "#ffffff", X + 2, Y + 5, 3, 3); R(c, "#ffffff", X + 9, Y + 5, 3, 3); R(c, "#c98b3a", X - 1, Y + 8, 18, 7); drawChar(c, X, Y - 6, "down", 0, { tone: TONES[1], hair: HAIRS[4], shirt: "#ffd84a", pants: "#3a3a5a", hat: "wizard", hatc: "#e86ab0" }); return bubble(c, X, Y - 4, "$", t); }
@@ -330,6 +331,7 @@ function interact() {
   if (n.kind === "arena") return openDesafio();
   if (n.kind === "obst") return interactObst(n);
   if (n.kind === "mision") return openMision(world);
+  if (n.kind === "caso") return openCaso(world);
   if (n.kind === "sign2") return dialog(PATIO.intro, "Biblioteca de estudio");
   if (n.kind === "fountain") { me.lives = maxLives(); save(); updateHud(); sfx.crystal(); return dialog("Bebes de la Fuente del Feedback... ¡Recuperas todas las vidas! ❤️ Vuelve cuando lo necesites.", "Fuente de recuperación"); }
   if (n.kind === "boss") return openBoss();
@@ -1525,6 +1527,25 @@ function addExtras(m, w) {
   free.sort((a, b) => hash(a[0], a[1], w.id * 57) - hash(b[0], b[1], w.id * 57));
   for (const [x, y] of free) { if (m.traps.length >= 2) break; if (m.traps.some(p => Math.abs(p.x - x) + Math.abs(p.y - y) < 5)) continue; m.traps.push({ x, y, key: `${w.id}:${x},${y}` }); }
 }
+function addCaso(m) { const free = []; for (let y = 3; y < MH - 3; y++) for (let x = 3; x < MW - 3; x++) { const t = m.tiles[y * MW + x]; if (t === "ob" || t === "wat" || m.npcs.some(n => Math.abs(n.x - x) + Math.abs(n.y - y) < 3) || (m.traps || []).some(p => p.x === x && p.y === y)) continue; if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => { const tt = m.tiles[(y + b) * MW + x + a]; return tt !== "ob" && tt !== "wat"; })) free.push([x, y]); }
+  free.sort((a, b) => hash(a[0], a[1], m.wid * 53 + 7) - hash(b[0], b[1], m.wid * 53 + 7)); if (free.length) m.npcs.push({ x: free[0][0], y: free[0][1], kind: "caso" }); }
+function casoNext(w) { const l = CASOS[w] || []; for (let i = 0; i < l.length; i++) { const d = me && me.done[`${w}c${i}`]; if (!d || !d.ok) return i; } return -1; }
+function openCaso(w) {
+  const i = casoNext(w), L = CASOS[w];
+  if (i < 0) return dialog("¡Has resuelto todos mis casos prácticos de este tema! 👏 Repásalos en la Sala del Desafío.", "Profe de casos");
+  const c0 = L[i], id = `${w}c${i}`, prev = me.done[id], order = shuffle(c0.o.map((t, k) => k));
+  openModal(`<div class="chead"><span class="tag">Caso práctico ${i + 1}/${L.length} · Tema ${w}</span><h2>📋 ¿Qué harías tú?</h2></div><p class="ctext">${esc(c0.q)}</p>
+  <div class="opts">${order.map((k, j) => `<button class="opt" data-k="${k}">${"ABC"[j]} · ${esc(c0.o[k])}</button>`).join("")}</div><div id="fbz"></div>`);
+  mbody.querySelectorAll("[data-k]").forEach(b => b.onclick = () => {
+    const ok = +b.dataset.k === c0.ok; mbody.querySelectorAll("[data-k]").forEach(x => { x.disabled = true; if (+x.dataset.k === c0.ok) x.classList.add("good"); }); if (!ok) b.classList.add("bad");
+    const more = ok && casoNext(w) !== i && i + 1 < L.length;
+    me.done[id] = { ok, tries: (prev ? prev.tries : 0) + 1, at: now() }; save();
+    if (ok) { sfx.ok(); addCoins(prev ? COIN.retry : COIN.first, "por resolver un caso"); } else sfx.bad();
+    sendAnswer({ id, title: "Caso práctico: " + c0.q.slice(0, 80) }, ok, me.done[id].tries, "Eligió: " + c0.o[+b.dataset.k]);
+    $("#fbz").innerHTML = fbBox(ok, (ok ? "¡Bien razonado! " : "No es la mejor opción. ") + c0.fb) + `<button class="btn" id="cont">${ok ? (casoNext(w) >= 0 ? "Siguiente caso ▶" : "Terminar ▶") : "Volver a intentarlo más tarde ▶"}</button>`;
+    $("#cont").onclick = () => { if (ok && casoNext(w) >= 0) openCaso(w); else closeModal(); };
+  });
+}
 function addMision(m) { const free = []; for (let y = 2; y < MH - 2; y++) for (let x = 2; x < MW - 2; x++) { const t = m.tiles[y * MW + x]; if (t === "ob" || t === "wat" || m.npcs.some(n => Math.abs(n.x - x) + Math.abs(n.y - y) < 2)) continue; if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => { const tt = m.tiles[(y + b) * MW + x + a]; return tt !== "ob" && tt !== "wat"; })) free.push([x, y]); }
   free.sort((a, b) => hash(a[0], a[1], m.wid * 91) - hash(b[0], b[1], m.wid * 91)); if (free.length) m.npcs.push({ x: free[0][0], y: free[0][1], kind: "mision" }); }
 function obstState(n) { return (me && me.obs || {})[n.key] || ""; }
@@ -1582,7 +1603,114 @@ function dzPool() {
 function dzToday() { const d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
 function dzEarned() { return me.dz && me.dz.d === dzToday() ? me.dz.c : 0; }
 function openDesafio() {
-  talk([`¡Bienvenid@ a la Sala del Desafío! ⚔️ Es de ampliación: sirve para repasar todos los temas y ganar monedas extra.`, `Estás en la columna del centro. Cuando salga la pregunta, salta a la plataforma de la respuesta correcta: ⬅️ A o B ➡️ (flechas, teclas A/D o tocando el botón).`, `Si fallas, la plataforma se derrumba y caes. Algunas plataformas tienen bichos del olvido: ¡salta encima del correcto para golpearlo! Y date prisa: la columna también se cae. Tienes 3 corazones.`, `Hoy puedes ganar hasta ${DZ_CAP} 🪙 aquí (llevas ${dzEarned()}). Tu récord: nivel ${me.dRec || 0}. ¿Preparad@?`], "Guardiana del Desafío", { look: 3 }, dzStart);
+  talk([`¡Bienvenid@ a la Sala del Desafío! ⚔️ Es de ampliación: sirve para repasar todos los temas y ganar monedas extra.`, `Hay 4 pruebas retro: 🦘 saltar, 🏹 tiro con arco, 🎈 globos y 🔨 topos. En saltar, estás en la columna del centro. Cuando salga la pregunta, salta a la plataforma de la respuesta correcta: ⬅️ A o B ➡️ (flechas, teclas A/D o tocando el botón).`, `Si fallas, la plataforma se derrumba y caes. Algunas plataformas tienen bichos del olvido: ¡salta encima del correcto para golpearlo! Y date prisa: la columna también se cae. Tienes 3 corazones.`, `Hoy puedes ganar hasta ${DZ_CAP} 🪙 aquí (llevas ${dzEarned()}). Tu récord: nivel ${me.dRec || 0}. ¿Preparad@?`], "Guardiana del Desafío", { look: 3 }, dzMenu);
+}
+const ARC_MODES = { saltar: { ic: "🦘", n: "Saltar", d: "Salta a la plataforma correcta." }, arco: { ic: "🏹", n: "Tiro con arco", d: "Dispara la flecha a la diana con la respuesta buena." }, globos: { ic: "🎈", n: "Globos", d: "Revienta el globo de la respuesta correcta." }, topos: { ic: "🔨", n: "Topos", d: "Golpea al topo que asoma con la respuesta buena." } };
+function dzMenu() {
+  const rec = k => k === "saltar" ? me.dRec || 0 : (me.dRecM || {})[k] || 0;
+  openModal(`<div class="chead"><span class="tag">Sala del Desafío</span><h2>⚔️ Elige tu prueba</h2></div><p class="mini">Hoy llevas ${dzEarned()}/${DZ_CAP} 🪙. Las preguntas mezclan dudas rápidas y casos prácticos de todos los temas.</p>
+  <div class="arcm">${Object.entries(ARC_MODES).map(([k, m]) => `<button class="arcb" data-m="${k}"><span class="ai">${m.ic}</span><b>${m.n}</b><small>${m.d}</small><i>Récord: nivel ${rec(k)}</i></button>`).join("")}</div>`, "dz-m");
+  mbody.querySelectorAll("[data-m]").forEach(b => b.onclick = () => b.dataset.m === "saltar" ? dzStart() : arcStart(b.dataset.m));
+}
+function arcPool() {
+  const pool = [];
+  Object.entries(CASOS).forEach(([w, l]) => l.forEach(c0 => { const order = shuffle(c0.o.map((t, k) => k)); pool.push({ q: c0.q, opts: order.map(k => c0.o[k]), ok: order.indexOf(c0.ok), fb: c0.fb }); }));
+  dzPool().slice(0, 40).forEach(q => pool.push({ q: q.q, opts: [q.A, q.B], ok: q.ok === "A" ? 0 : 1, fb: q.fb }));
+  return shuffle(pool);
+}
+const ARC_COL = ["#3a8bd9", "#e07a5f", "#2ec27e", "#c77dff"];
+function arcStart(mode) {
+  const W = 320, H = 200, M = ARC_MODES[mode];
+  let pool = arcPool(), qi = 0, lvl = 1, hearts = 3, run = 0, combo = 0, q = null, left = 0, tMax = 0, phase = "ask", alive = true, last = performance.now(), parts = [], objs = [], arrow = null, cool = 0, aim = 0, aimV = 1.4, cross = { x: 160, y: 100 }, spawnT = 0, flash = 0;
+  MUSIC.play("boss");
+  openModal(`<div class="dz arc"><div class="dzh"><b>${M.ic} ${M.n}</b><span id="dzst"></span></div><div class="dzq" id="dzq"></div><div class="arl" id="arl"></div>
+  <div class="dzw"><canvas id="arc" width="${W}" height="${H}"></canvas><div class="dzmsg hide" id="dzmsg"></div></div>
+  <div class="dzb one"><button class="btn" id="arcf">${mode === "arco" ? "🏹 Disparar (ESPACIO)" : mode === "globos" ? "🎯 Toca el globo correcto (o flechas + ESPACIO)" : "🔨 Toca el topo correcto (o teclas 1-6)"}</button></div></div>`, "dz-m");
+  const cv = $("#arc"), c = cv.getContext("2d"); c.imageSmoothingEnabled = false;
+  const st = () => { $("#dzst").innerHTML = `Nivel <b>${lvl}</b> · ${"❤️".repeat(hearts)}${"🖤".repeat(3 - hearts)} · 🪙 +${run}${combo > 1 ? ` · 🔥x${combo}` : ""}`; };
+  const pay = n => { const room = Math.max(0, DZ_CAP - dzEarned()); const g = Math.min(n, room); if (g > 0) { me.dz = { d: dzToday(), c: dzEarned() + g }; me.coins += g; run += g; save(); updateHud(); sfx.coin(); } return g; };
+  const L = i => "ABCD"[i];
+  const next = () => {
+    if (qi >= pool.length) { pool = arcPool(); qi = 0; }
+    q = pool[qi++]; phase = "ask"; objs = []; arrow = null; spawnT = 0;
+    const len = q.q.length + q.opts.join("").length;
+    tMax = Math.max(10, Math.min(32, 10 + len / 18)) * (1 - Math.min(.3, (lvl - 1) * .02)); left = tMax;
+    $("#dzq").textContent = q.q; $("#arl").innerHTML = q.opts.map((o, i) => `<div><span style="background:${ARC_COL[i]}">${L(i)}</span>${esc(o)}</div>`).join("");
+    $("#dzmsg").classList.add("hide"); st();
+    const n = q.opts.length, sp = 1 + lvl * .12;
+    if (mode === "arco") q.opts.forEach((o, i) => objs.push({ i, x: n === 1 ? 250 : 170 + i * (130 / (n - 1)), y: 40 + Math.random() * 120, ph: Math.random() * 6, sp: (.8 + Math.random() * .6) * sp }));
+    if (mode === "topos") objs = [0, 1, 2, 3, 4, 5].map(h => ({ h, x: 60 + (h % 3) * 100, y: 90 + Math.floor(h / 3) * 70, up: 0, i: -1, t: 0 }));
+  };
+  const say = (html, btn) => { const m = $("#dzmsg"); m.innerHTML = html + (btn ? `<br><button class="btn sm" id="dzgo">${btn}</button>` : ""); m.classList.remove("hide"); const g = $("#dzgo"); if (g) g.onclick = e => { e.stopPropagation(); m.classList.add("hide"); hearts > 0 ? next() : over(); }; };
+  const burst = (x, y, col, n) => { for (let k = 0; k < n; k++) parts.push({ x, y, vx: (Math.random() - .5) * 140, vy: -Math.random() * 120 - 20, l: .8, col }); };
+  const over = () => { phase = "over"; const best = (me.dRecM || {})[mode] || 0, rec = lvl - 1 > best; if (rec) { me.dRecM = Object.assign({}, me.dRecM, { [mode]: lvl - 1 }); save(); if (lvl - 1 >= 5) chatSys(`${M.ic} ${me.name} ha llegado al nivel ${lvl - 1} en ${M.n}`); }
+    say(`<b>¡Fin de la prueba!</b><br>Nivel <b>${lvl - 1}</b>${rec ? " 🏆 ¡Nuevo récord!" : ` (récord: ${best})`}<br>Monedas: 🪙 ${run}${dzEarned() >= DZ_CAP ? `<br><small>Ya tienes el máximo de hoy (${DZ_CAP} 🪙). Puedes seguir por el récord.</small>` : ""}<br><button class="btn sm" id="arre">🔁 Otra vez</button> <button class="btn sm ghost" id="armenu">⚔️ Otras pruebas</button> <button class="btn sm ghost" id="arout">Salir</button>`);
+    $("#arre").onclick = () => { stop(); arcStart(mode); }; $("#armenu").onclick = () => { stop(); dzMenu(); }; $("#arout").onclick = () => closeModal(); };
+  const resolve = (i, x, y) => { if (phase !== "ask") return; phase = "res";
+    if (i === q.ok) { combo++; pay(2 + (combo >= 3 ? 1 : 0) + (q.opts.length > 2 ? 1 : 0)); if (lvl % 5 === 0) pay(5); sfx.ok(); burst(x, y, "#ffd84a", 16); burst(x, y, ARC_COL[i], 10); flash = .3;
+      setTimeout(() => { if (!alive) return; say(`✔ <b>¡Correcto!</b>${q.fb ? `<br><span class="dzfb">${esc(q.fb)}</span>` : ""}`, "Siguiente ▶"); lvl++; }, 500); }
+    else { hearts--; combo = 0; sfx.bad(); burst(x, y, "#888", 10); st();
+      setTimeout(() => { if (!alive) return; say(`${i < 0 ? "⏳ ¡Se acabó el tiempo!" : "✘ Esa no era."}<br><span class="dzfb">✔ La buena: <b>${L(q.ok)} · ${esc(q.opts[q.ok])}</b>${q.fb ? `<br>${esc(q.fb)}` : ""}</span>`, hearts > 0 ? "Seguir ▶" : "Ver resultado ▶"); }, 600); } };
+  const fire = () => { if (phase !== "ask") return;
+    if (mode === "arco") { if (arrow || cool > 0) return; arrow = { x: 30, y: 100, vx: Math.cos(aim) * 300, vy: Math.sin(aim) * 300 }; sfx.talk(); }
+    else hitAt(cross.x, cross.y); };
+  const hitAt = (x, y) => { if (phase !== "ask") return;
+    if (mode === "globos") { const b = objs.find(o => !o.pop && (o.x - x) ** 2 + (o.y - y) ** 2 < 17 ** 2); if (b) { b.pop = 1; resolve(b.i, b.x, b.y); } }
+    if (mode === "topos") { const m = objs.find(o => o.up > .5 && o.i >= 0 && Math.abs(o.x - x) < 26 && y > o.y - 34 && y < o.y + 10); if (m) { m.hit = 1; resolve(m.i, m.x, m.y - 14); } }
+    if (mode === "arco") fire(); };
+  const keysH = {};
+  const key = e => { if (!$("#arc")) return stop(); const k = e.key;
+    if (k === " " || k === "Enter") { e.preventDefault(); e.stopPropagation(); const g = $("#dzgo"); if (g) g.click(); else if (phase === "ask") fire(); return; }
+    if (k.startsWith("Arrow")) { e.preventDefault(); e.stopPropagation(); keysH[k] = 1; return; }
+    if (mode === "topos" && /^[1-6]$/.test(k)) { e.stopPropagation(); const o = objs[+k - 1]; if (o && o.up > .5 && o.i >= 0) { o.hit = 1; resolve(o.i, o.x, o.y - 14); } }
+  };
+  const keyUp = e => { delete keysH[e.key]; };
+  document.addEventListener("keydown", key, true); document.addEventListener("keyup", keyUp, true);
+  function stop() { alive = false; document.removeEventListener("keydown", key, true); document.removeEventListener("keyup", keyUp, true); }
+  cv.addEventListener("pointerdown", e => { const r = cv.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H; if (mode === "arco") fire(); else { cross = { x, y }; hitAt(x, y); } });
+  $("#arcf").onclick = () => mode === "arco" ? fire() : hitAt(cross.x, cross.y);
+  const stars = Array.from({ length: 30 }, () => [Math.random() * W, Math.random() * H]);
+  function frame(now2) {
+    if (!alive) return; if (!$("#arc")) return stop();
+    const dt = Math.min(.05, (now2 - last) / 1000); last = now2; const t = now2 / 1000, sp = 1 + lvl * .12;
+    if (phase === "ask") { left -= dt; if (left <= 0) resolve(-1, W / 2, H / 2); }
+    parts.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 300 * dt; p.l -= dt; }); parts = parts.filter(p => p.l > 0); if (flash > 0) flash -= dt; if (cool > 0) cool -= dt;
+    // fondo
+    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, mode === "globos" ? "#5aaee8" : mode === "topos" ? "#7fc25c" : "#2b2450"); g.addColorStop(1, mode === "globos" ? "#bfe6ff" : mode === "topos" ? "#5f9e45" : "#4a3b78"); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    if (mode === "arco") stars.forEach(s => R(c, "#8f84c7", s[0], s[1], 1, 1));
+    if (mode === "globos") { [[40, 30], [200, 50], [270, 20]].forEach(([x, y], k) => { const xx = (x + t * 6 * (k + 1)) % (W + 60) - 30; R(c, "#ffffff", xx, y, 30, 8); R(c, "#ffffff", xx + 6, y - 5, 16, 6); }); }
+    if (mode === "arco") {
+      if (phase === "ask") { aim += aimV * dt * sp * .8; if (aim > .75 || aim < -.75) { aimV = -aimV; aim = Math.max(-.75, Math.min(.75, aim)); } }
+      if (keysH.ArrowUp) aim = Math.max(-.75, aim - 1.2 * dt); if (keysH.ArrowDown) aim = Math.min(.75, aim + 1.2 * dt);
+      objs.forEach(o => { if (phase === "ask") o.y = 100 + Math.sin(t * o.sp * 1.3 + o.ph) * 70; const col = ARC_COL[o.i]; R(c, OUT, o.x - 9, o.y - 13, 18, 26); R(c, "#fff", o.x - 8, o.y - 12, 16, 24); R(c, col, o.x - 6, o.y - 10, 12, 20); R(c, "#fff", o.x - 4, o.y - 6, 8, 12); R(c, col, o.x - 2, o.y - 3, 4, 6); c.fillStyle = OUT; c.font = "bold 10px monospace"; c.textAlign = "center"; c.fillText(L(o.i), o.x, o.y - 16); R(c, "#6b4226", o.x - 1, o.y + 13, 2, H); });
+      // arco
+      const bx = 24, by = 100; c.save(); c.translate(bx, by); c.rotate(aim); R(c, "#a86b3a", -2, -16, 3, 32); R(c, "#eee", -4, -15, 1, 30); if (!arrow && phase === "ask") { R(c, "#ccc", 0, -1, 20, 2); R(c, "#ffd84a", 20, -2, 3, 4); } c.restore();
+      c.save(); c.globalAlpha = .35; for (let k = 1; k < 7; k++) R(c, "#fff", bx + Math.cos(aim) * k * 14, by + Math.sin(aim) * k * 14, 2, 2); c.restore();
+      if (arrow) { arrow.x += arrow.vx * dt; arrow.y += arrow.vy * dt; c.save(); c.translate(arrow.x, arrow.y); c.rotate(Math.atan2(arrow.vy, arrow.vx)); R(c, "#ccc", -12, -1, 14, 2); R(c, "#ffd84a", 2, -2, 3, 4); R(c, "#e63946", -14, -2, 3, 4); c.restore();
+        const h = objs.find(o => Math.abs(arrow.x - o.x) < 8 && Math.abs(arrow.y - o.y) < 13); if (h) { const ax = arrow.x, ay = arrow.y; arrow = null; resolve(h.i, ax, ay); } else if (arrow.x > W || arrow.y < 0 || arrow.y > H) { arrow = null; cool = .25; } }
+    }
+    if (mode === "globos") {
+      if (keysH.ArrowLeft) cross.x = Math.max(0, cross.x - 160 * dt); if (keysH.ArrowRight) cross.x = Math.min(W, cross.x + 160 * dt); if (keysH.ArrowUp) cross.y = Math.max(0, cross.y - 160 * dt); if (keysH.ArrowDown) cross.y = Math.min(H, cross.y + 160 * dt);
+      if (phase === "ask") { spawnT -= dt; if (spawnT <= 0) { spawnT = Math.max(.45, 1.1 - lvl * .04); const n = q.opts.length, have = objs.filter(o => !o.pop && o.i === q.ok).length; const i = have ? Math.floor(Math.random() * n) : q.ok; objs.push({ i, x: 20 + Math.random() * 280, y: H + 20, v: (22 + Math.random() * 16) * sp, ph: Math.random() * 6 }); } }
+      objs.forEach(o => { if (!o.pop) { o.y -= o.v * dt; o.x += Math.sin(t * 2 + o.ph) * 10 * dt; } });
+      objs = objs.filter(o => !o.pop && o.y > -30);
+      objs.forEach(o => { const col = ARC_COL[o.i]; R(c, "#555", o.x, o.y + 14, 1, 16); c.fillStyle = OUT; c.beginPath(); c.ellipse(o.x, o.y, 14, 16, 0, 0, 7); c.fill(); c.fillStyle = col; c.beginPath(); c.ellipse(o.x, o.y, 12.5, 14.5, 0, 0, 7); c.fill(); R(c, "rgba(255,255,255,.5)", o.x - 7, o.y - 9, 3, 5); c.fillStyle = "#fff"; c.font = "bold 13px monospace"; c.textAlign = "center"; c.fillText(L(o.i), o.x, o.y + 5); });
+      c.strokeStyle = "#e63946"; c.lineWidth = 1.5; c.beginPath(); c.arc(cross.x, cross.y, 8, 0, 7); c.moveTo(cross.x - 12, cross.y); c.lineTo(cross.x + 12, cross.y); c.moveTo(cross.x, cross.y - 12); c.lineTo(cross.x, cross.y + 12); c.stroke();
+    }
+    if (mode === "topos") {
+      if (phase === "ask") { spawnT -= dt; if (spawnT <= 0) { spawnT = Math.max(.35, .9 - lvl * .04); const free = objs.filter(o => o.up <= 0 && o.t <= 0); if (free.length) { const o = free[Math.floor(Math.random() * free.length)]; const showOk = Math.random() < .4 || !objs.some(x => x.t > 0 && x.i === q.ok); o.i = showOk ? q.ok : Math.floor(Math.random() * q.opts.length); o.t = Math.max(.9, 1.8 - lvl * .06); o.hit = 0; } } }
+      objs.forEach(o => { if (o.t > 0 && phase === "ask") { o.t -= dt; o.up = Math.min(1, o.up + dt * 6); } else if (!o.hit || phase === "ask") { o.up = Math.max(0, o.up - dt * 6); if (o.up <= 0) o.i = -1; } });
+      objs.forEach((o, k) => { R(c, "#3d2a14", o.x - 24, o.y - 4, 48, 12); R(c, "#2a1c0e", o.x - 20, o.y - 2, 40, 8);
+        if (o.up > 0 && o.i >= 0) { const hh = 30 * o.up; c.save(); c.beginPath(); c.rect(o.x - 24, o.y - 56, 48, 56); c.clip(); const yy = o.y - hh; R(c, OUT, o.x - 13, yy - 1, 26, 34); R(c, "#8a5a3a", o.x - 12, yy, 24, 32); R(c, "#c08a5a", o.x - 6, yy + 12, 12, 10); R(c, OUT, o.x - 7, yy + 6, 3, 3); R(c, OUT, o.x + 4, yy + 6, 3, 3); R(c, "#e88", o.x - 2, yy + 12, 4, 3);
+          R(c, OUT, o.x - 9, yy - 12, 18, 12); R(c, ARC_COL[o.i], o.x - 8, yy - 11, 16, 10); c.fillStyle = "#fff"; c.font = "bold 9px monospace"; c.textAlign = "center"; c.fillText(L(o.i), o.x, yy - 3); c.restore(); }
+        R(c, "#5f9e45", o.x - 26, o.y + 6, 52, 6); c.fillStyle = "rgba(0,0,0,.55)"; c.font = "8px monospace"; c.textAlign = "center"; c.fillText(String(k + 1), o.x, o.y + 18); });
+    }
+    if (flash > 0) { c.fillStyle = `rgba(255,255,255,${flash})`; c.fillRect(0, 0, W, H); }
+    parts.forEach(p => R(c, p.col, p.x, p.y, 2, 2));
+    if (phase === "ask") { const k = left / tMax; R(c, OUT, 20, 4, 280, 6); R(c, k < .25 ? "#e63946" : k < .5 ? "#f4a261" : "#5ad17a", 21, 5, 278 * k, 4); }
+    requestAnimationFrame(frame);
+  }
+  next(); requestAnimationFrame(frame);
 }
 function dzStart() {
   const W = 320, H = 200, CX = 160, GY = 128, PX = { A: 72, B: 248 };
@@ -1604,8 +1732,8 @@ function dzStart() {
   const say = (html, btn) => { const m = $("#dzmsg"); m.innerHTML = html + (btn ? `<br><button class="btn sm" id="dzgo">${btn}</button>` : ""); m.classList.remove("hide"); const g = $("#dzgo"); if (g) g.onclick = e => { e.stopPropagation(); m.classList.add("hide"); hearts > 0 ? next() : over(); }; };
   const burst = (x, y, col, n) => { for (let i = 0; i < n; i++) parts.push({ x, y, vx: (Math.random() - .5) * 120, vy: -Math.random() * 120 - 20, l: .8, col }); };
   const over = () => { phase = "over"; ended = true; const rec = lvl - 1 > (me.dRec || 0); if (rec) { me.dRec = lvl - 1; save(); if (lvl - 1 >= 5) chatSys(`⚔️ ${me.name} ha llegado al nivel ${lvl - 1} en la Sala del Desafío`); }
-    say(`<b>¡Fin del desafío!</b><br>Has llegado al nivel <b>${lvl - 1}</b>${rec ? " 🏆 ¡Nuevo récord!" : ` (récord: ${me.dRec || 0})`}<br>Monedas ganadas: 🪙 ${run}${dzEarned() >= DZ_CAP ? `<br><small>Has llegado al máximo de hoy (${DZ_CAP} 🪙). Puedes seguir jugando por el récord.</small>` : ""}<br><button class="btn sm" id="dzre">🔁 Otra vez</button> <button class="btn sm ghost" id="dzout">Salir</button>`);
-    $("#dzre").onclick = () => { dzStop(); dzStart(); }; $("#dzout").onclick = () => closeModal(); };
+    say(`<b>¡Fin del desafío!</b><br>Has llegado al nivel <b>${lvl - 1}</b>${rec ? " 🏆 ¡Nuevo récord!" : ` (récord: ${me.dRec || 0})`}<br>Monedas ganadas: 🪙 ${run}${dzEarned() >= DZ_CAP ? `<br><small>Has llegado al máximo de hoy (${DZ_CAP} 🪙). Puedes seguir jugando por el récord.</small>` : ""}<br><button class="btn sm" id="dzre">🔁 Otra vez</button> <button class="btn sm ghost" id="dzmenu">⚔️ Otras pruebas</button> <button class="btn sm ghost" id="dzout">Salir</button>`);
+    $("#dzre").onclick = () => { dzStop(); dzStart(); }; if ($("#dzmenu")) $("#dzmenu").onclick = () => { dzStop(); dzMenu(); }; $("#dzout").onclick = () => closeModal(); };
   const fail = why => { hearts--; combo = 0; sfx.bad(); st(); const right = q.ok === "A" ? q.A : q.B;
     setTimeout(() => { if (!alive) return; say(`${why}<br><span class="dzfb">✔ La buena era: <b>${esc(right)}</b>${q.fb ? `<br>${esc(q.fb)}` : ""}</span>`, hearts > 0 ? "Seguir ▶" : "Ver resultado ▶"); }, 900); };
   const win = () => { combo++; const g = pay((enemy ? 3 : 2) + (combo >= 3 ? 1 : 0)); sfx.ok(); if (enemy) { stomp = .5; burst(PX[pick], GY - 10, "#b06cff", 18); }
@@ -1659,7 +1787,7 @@ function dzStart() {
   }
   next(); requestAnimationFrame(frame);
 }
-if (Q.has("debug")) window.__nl = { realEnter: enterWorld, place, tryMove, player: () => player, openDesk, duelMsg, deskInfo, openMision, desks: () => desks, getMap, checkTrap, interactObst, openDesafio, dzStart, openChallenge, openBoss, bossFight, openShop, openMap, enterWorld: w => { world = w; }, others: () => others, me: () => me, setMe: o => Object.assign(me, o), openQuick, talkSkip };
+if (Q.has("debug")) window.__nl = { realEnter: enterWorld, place, tryMove, player: () => player, openDesk, duelMsg, deskInfo, openMision, desks: () => desks, getMap, checkTrap, interactObst, openDesafio, dzStart, dzMenu, arcStart, openCaso, openChallenge, openBoss, bossFight, openShop, openMap, enterWorld: w => { world = w; }, others: () => others, me: () => me, setMe: o => Object.assign(me, o), openQuick, talkSkip };
 // ---------- Arranque ----------
 document.querySelectorAll(".sala").forEach(e => e.textContent = SALA);
 if (IS_PROF) { $("#login").classList.add("hide"); showProf(); } else showLogin();
