@@ -404,6 +404,7 @@ function openNimo() {
   <p>Habla con quien tenga <b style="color:#e63946">!</b>, resuelve situaciones, analiza ejemplos y abre recursos. Los <b>?</b> son vecinos con dudas rápidas. Cada mundo completo te da un 💎.</p>
   <p>Ganas 🪙 resolviendo retos, escribiendo en el chat, ayudando a otros (te pueden dar 🙌) y el profe también reparte. Gástalas en la tienda 👕 de la esquina.</p>
   <p>Llevas <b>${c}/9</b> cristales. ${c >= 8 ? "¡Ya casi eres leyenda!" : "¡A por ellos!"}</p>
+  <div class="premio ${c >= 9 ? "on" : ""}">🏆 <b>Premio final:</b> ${c >= 9 ? `¡Lo has conseguido! Aquí tienes tu repaso de todos los temas. <a class="btn" href="situaciones-resueltas.pdf" target="_blank" rel="noopener" download>📘 8 situaciones resueltas (PDF)</a>` : `consigue los <b>9 💎</b> (derrota a los 8 guardianes y al de la Torre) y te daré un <b>repaso de todos los temas</b>: 8 situaciones de examen resueltas, una por tema. 🔒`}</div>
   <p class="mini">Controles: flechas/WASD para moverte, ESPACIO para hablar. También puedes hacer clic donde quieras ir.</p>
   <button class="btn" id="dok">¡Entendido!</button> <button class="btn ghost" id="dsave">💾 Código de partida</button></div>`, "small");
   $("#dok").onclick = closeModal;
@@ -587,7 +588,7 @@ function bossFight(wid) {
       chatSys(`⚔️ ${me.name} ha derrotado a ${name} y gana ${ab.ic} ${ab.name}`); sendAnswer({ id: "boss" + wid, title: "Guardián: " + name }, true, 0, "derrotado");
       $("#bq").innerHTML = `<div class="fb ok">🏆 ¡Has derrotado a ${esc(name)}!<br>💎 Cristal de ${esc(WBYID[wid].name)}<br>Nueva habilidad: <b>${ab.ic} ${esc(ab.name)}</b> · ${esc(ab.desc)}</div><button class="btn" id="cont">¡Genial! ▶</button>`; }
     else { sendAnswer({ id: "boss" + wid, title: "Guardián: " + name }, false, 0, "derrotado por el guardián"); $("#bq").innerHTML = `<div class="fb ko">💔 ${esc(name)} te ha vencido... Recupera vidas en la Fuente del Aula o con los vecinos y vuelve a intentarlo. ¡Ahora sabes más!</div><button class="btn" id="cont">Volver</button>`; }
-    $("#cont").onclick = closeModal; updateHud(); };
+    $("#cont").onclick = () => { closeModal(); if (win && crystals(me).length >= 9 && !me.premio) { me.premio = true; save(); chatSys(`🏆 ${me.name} tiene los 9 cristales y desbloquea el premio final`); setTimeout(showPremio, 300); } }; updateHud(); };
   const ask = () => {
     upd(); if (hp <= 0) return end(true); if (me.lives <= 0) return end(false); if (i >= qs.length) { i = 0; }
     const q = qs[i++]; left = 20;
@@ -1251,10 +1252,12 @@ function mentionBox(inp) {
 }
 mentionBox($("#chatin")); mentionBox($("#pchatin"));
 // ---------- Guía del tema (enlaces al campus) ----------
+function premioUI() { const ok = me && crystals(me).length >= 9; return ok ? `<a class="btn" href="situaciones-resueltas.pdf" target="_blank" rel="noopener">🏆 Premio: 8 situaciones resueltas</a>` : `<span class="btn ghost" title="Consigue los 9 cristales">🔒 Premio final (9 💎)</span>`; }
+function showPremio() { openModal(`<div class="dlg"><img src="${window.FOX_SRC}" class="foxbig"><div class="who">Nimo</div><h2>🏆 ¡Tienes los 9 cristales!</h2><p>Eres leyenda del repaso. Aquí tienes tu premio final: un repaso de <b>todos los temas</b> con 8 situaciones de examen resueltas, una por tema.</p><p><a class="btn" href="situaciones-resueltas.pdf" target="_blank" rel="noopener" download>📘 Descargar las 8 situaciones resueltas (PDF)</a></p><p class="mini">También lo tienes siempre en 📖 Guía y hablando conmigo (Nimo) en el Aula.</p></div>`); }
 function openGuide() {
   const w = world && world <= 8 ? world : 0, A = (u, t, c) => `<a class="btn ${c || ""}" href="${u}" target="_blank" rel="noopener">${t}</a>`;
   openModal(`<div class="chead"><span class="tag">Guía</span><h2>📖 Guía para repasar</h2></div><p class="mini">Se abre en otra pestaña. Necesitas tener la sesión del campus iniciada.</p>
-  <div class="glinks">${A(CAMPUS.clases, "🎥 Clases grabadas")}${A(CAMPUS.docs, "📁 Documentación")}${A("supuesto-resuelto.pdf", "📝 Supuesto resuelto (PDF)")}${A(CAMPUS.temas, "📚 Todos los temas")}</div>
+  <div class="glinks">${A(CAMPUS.clases, "🎥 Clases grabadas")}${A(CAMPUS.docs, "📁 Documentación")}${A("supuesto-resuelto.pdf", "📝 Supuesto resuelto (PDF)")}${A(CAMPUS.temas, "📚 Todos los temas")}${premioUI()}</div>
   ${w ? `<div class="gcard"><b>Estás en ${esc(WBYID[w].name)}</b><div class="glinks">${A(CAMPUS.temas, "📖 Leer el tema " + w + " en el campus")}</div></div>` : ""}
   <h3>Temas</h3><div class="glinks">${[1, 2, 3, 4, 5, 6, 7, 8].map(n => A(CAMPUS.temas, `Tema ${n} · ${esc(WBYID[n].name)}`, n === w ? "" : "ghost")).join("")}</div>`);
 }
