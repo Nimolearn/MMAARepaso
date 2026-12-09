@@ -1,0 +1,999 @@
+// ===== NIMOLEARN · Motor del juego =====
+(() => {
+const Q = new URLSearchParams(location.search);
+if (Q.has("profe")) document.querySelectorAll("#game #chatlog, #game #tiles, #game #net").forEach(e => e.remove()); else document.getElementById("profp").remove();
+const SALA = (Q.get("sala") || "repaso-final").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30) || "repaso-final";
+const IS_PROF = Q.has("profe");
+const PROF_PIN = "nimo2026";
+const ACCESS_KEY = "UNIRRepasoMMAA";
+let SHEET_URL = Q.get("hoja") || localStorage.getItem("nimolearn_sheet") || window.NIMO_SHEET || "";
+const wallLive = [];
+const GROUPS = (Q.get("grupos") || "1,3,5").split(",").map(s => s.trim()).filter(Boolean);
+const BROKERS = ["wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt"];
+const BASE = `nimolearn/v1/${SALA}`;
+const LS = `nimolearn_${SALA}`;
+const COIN = { first: 30, retry: 15, open: 25, resource: 20, quick: 15, crystal: 50, chat: 2, chatMax: 20, kudos: 10 };
+const ALL = WORLDS.concat([TOWER]);
+const WBYID = Object.fromEntries(ALL.map(w => [w.id, w]));
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const uid = () => Math.random().toString(36).slice(2, 10);
+const now = () => Date.now();
+const FOX = new Image(); FOX.src = window.FOX_SRC;
+
+// ---------- Sonido chiptune ----------
+let AC = null, muted = false;
+function beep(f = 660, d = .08, type = "square", v = .05, delay = 0) {
+  if (muted) return; try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f; g.gain.value = v; o.connect(g); g.connect(AC.destination); const t = AC.currentTime + delay; o.start(t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.stop(t + d + .02); } catch (e) {}
+}
+const sfx = {
+  ok() { beep(660, .08); beep(880, .08, "square", .05, .08); beep(1320, .12, "square", .05, .16); },
+  bad() { beep(220, .15, "sawtooth", .04); beep(170, .2, "sawtooth", .04, .12); },
+  coin() { beep(988, .06, "square", .04); beep(1319, .12, "square", .04, .06); },
+  talk() { beep(520 + Math.random() * 80, .03, "square", .02); },
+  door() { beep(330, .08, "triangle", .06); beep(494, .08, "triangle", .06, .08); beep(660, .14, "triangle", .06, .16); },
+  crystal() { [523, 659, 784, 1046, 1318].forEach((f, i) => beep(f, .14, "square", .04, i * .09)); }
+};
+
+// ---------- Estado ----------
+let me = null;
+function save() { if (me) localStorage.setItem(LS, JSON.stringify(me)); }
+let svT = null; function saveSoon() { clearTimeout(svT); svT = setTimeout(save, 400); }
+function load() { try { return JSON.parse(localStorage.getItem(LS)); } catch (e) { return null; } }
+function lookOf(p) { const s = SKINS.find(k => k.id === p.skin) || SKINS[0]; return { tone: TONES[p.tone || 0], hair: HAIRS[p.hair || 0], shirt: s.shirt, pants: s.pants, hat: s.hat, hatc: s.hatc, cape: s.cape }; }
+function crystals(p) { return ALL.filter(w => p.boss && p.boss[w.id]).map(w => w.id); }
+const ABIL = [
+  { w: 1, id: "joker", ic: "🃏", name: "Comodín", desc: "3 usos por mundo: elimina opciones incorrectas o coloca 2 elementos bien." },
+  { w: 2, id: "tp", ic: "🌀", name: "Teletransporte", desc: "Viaja al lado de un compañero (si ese mundo ya lo tienes desbloqueado)." },
+  { w: 3, id: "hint", ic: "🔍", name: "Lupa de criterios", desc: "Muestra una pista antes de responder." },
+  { w: 4, id: "heart", ic: "❤️", name: "Corazón extra", desc: "Pasas a tener 4 vidas." },
+  { w: 5, id: "boots", ic: "👟", name: "Botas de eco", desc: "Te mueves más rápido." },
+  { w: 6, id: "magnet", ic: "🧲", name: "Imán de monedas", desc: "+50 % de monedas en los retos." },
+  { w: 7, id: "shield", ic: "🛡️", name: "Escudo de datos", desc: "El primer fallo contra cada guardián no quita vida." },
+  { w: 8, id: "skip", ic: "⏭️", name: "Pase de plan", desc: "1 vez por mundo: salta un reto (cuenta como hecho, sin monedas)." },
+  { w: 9, id: "aura", ic: "✨", name: "Aura de leyenda", desc: "Brillas en dorado. ¡Has dominado la evaluación!" }
+];
+function has(a) { return !!(me && me.boss && me.boss[ABIL.find(x => x.id === a).w]); }
+function maxLives() { return has("heart") ? 4 : 3; }
+function inWorld(p, wid) { const w = WBYID[wid]; return w ? w.challenges.filter(c => p.done && p.done[c.id]).length : 0; }
+function unlocked(wid, p = me) { if (!wid || wid === 1 || p.allOpen) return true; if (wid === 9) return crystals(p).length >= 4 || Object.keys(p.done || {}).length >= 30; return inWorld(p, wid - 1) >= 3 || (p.boss && p.boss[wid - 1]); }
+function doneCount(p) { return Object.keys(p.done || {}).length; }
+function totalChallenges() { return ALL.reduce((a, w) => a + w.challenges.length, 0); }
+
+// ---------- Mapas ----------
+const HUB = [
+  "####################",
+  "#WW1WWWW2BBW3WWW4WW#",
+  "#..................#",
+  "#..p.....N......p..#",
+  "#...DD...DD...DD...#",
+  "5..................7",
+  "#...DD...DD...DD...#",
+  "#..................#",
+  "#...DD...DD...DD...#",
+  "6..................8",
+  "#..................#",
+  "#..F.............T.#",
+  "#..................#",
+  "#........99........#",
+  "####################"
+];
+const DOORS = { 1: [3, 1], 2: [8, 1], 3: [12, 1], 4: [16, 1], 5: [0, 5], 6: [0, 9], 7: [19, 5], 8: [19, 9], 9: [9, 13] };
+function doorSpawn(id) { const [x, y] = DOORS[id]; if (y === 1) return [x, 2]; if (x === 0) return [1, y]; if (x === 19) return [18, y]; return [9, 12]; }
+
+const mapCache = {};
+function getMap(wid) {
+  if (mapCache[wid]) return mapCache[wid];
+  let m;
+  if (wid === 0) m = buildHub(); else m = buildWorld(WBYID[wid]);
+  return (mapCache[wid] = m);
+}
+function buildHub() {
+  const tiles = [], npcs = [], portals = [];
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    const ch = HUB[y][x]; let t = "g";
+    if (ch === "#" || ch === "W" || ch === "B") t = ch === "B" ? "board" : "wall";
+    else if (ch === "D") t = "desk"; else if (ch === "p") t = "plant";
+    else if (/[1-9]/.test(ch)) { t = "door"; portals.push({ x, y, to: +ch }); }
+    else if (ch === "N") npcs.push({ x, y, kind: "nimo" });
+    else if (ch === "T") npcs.push({ x, y, kind: "shop" });
+    else if (ch === "F") npcs.push({ x, y, kind: "fountain" });
+    tiles.push(t);
+  }
+  return { theme: THEMES.hub, tiles, npcs, portals, wid: 0 };
+}
+function buildWorld(w) {
+  const th = THEMES[w.theme];
+  const npcs = w.challenges.map(c => ({ x: c.pos[0], y: c.pos[1], ch: c }));
+  (QUICK[w.id] || []).forEach((q, i) => npcs.push({ x: i ? 12 : 7, y: i ? 12 : 2, quick: q, qid: `${w.id}q${i}` }));
+  npcs.push({ x: 10, y: 1, kind: "boss" });
+  const start = [10, 13];
+  const clear = new Set();
+  const keep = (x, y) => clear.add(x + "," + y);
+  npcs.forEach(n => { for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) keep(n.x + dx, n.y + dy); });
+  for (let y = 11; y < 15; y++) for (let x = 8; x <= 12; x++) keep(x, y);
+  for (let y = 1; y <= 3; y++) for (let x = 8; x <= 12; x++) keep(x, y);
+  let tiles;
+  for (let dens = .2; dens >= 0; dens -= .04) {
+    tiles = [];
+    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+      let t = "g";
+      if (x === 0 || y === 0 || x === MW - 1 || y === MH - 1) t = "ob";
+      else if (!clear.has(x + "," + y)) { const r = hash(x, y, w.id * 13); if (r < dens) t = "ob"; else if (r > .86) t = "deco"; }
+      tiles.push(t);
+    }
+    if (w.theme === "lake" || w.theme === "island") for (let y = 9; y <= 12; y++) for (let x = 2; x <= 6; x++) if (!clear.has(x + "," + y) && !(x === 6 && y === 12)) tiles[y * MW + x] = "ob";
+    tiles[14 * MW + 10] = "exit";
+    // conectividad
+    const blocked = new Set(npcs.map(n => n.x + "," + n.y));
+    const seen = new Set([start.join(",")]); const qq = [start];
+    while (qq.length) { const [x, y] = qq.shift(); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b]) => { const nx = x + a, ny = y + b, k = nx + "," + ny; if (nx < 0 || ny < 0 || nx >= MW || ny >= MH || seen.has(k) || blocked.has(k)) return; const t = tiles[ny * MW + nx]; if (t === "ob") return; seen.add(k); qq.push([nx, ny]); }); }
+    const ok = npcs.every(n => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => seen.has((n.x + a) + "," + (n.y + b))));
+    if (ok) break;
+  }
+  return { theme: th, tiles, npcs, portals: [{ x: 10, y: 14, to: 0 }], wid: w.id };
+}
+function solid(m, x, y) {
+  if (x < 0 || y < 0 || x >= MW || y >= MH) return true;
+  const t = m.tiles[y * MW + x];
+  if (t === "ob" || t === "wall" || t === "board" || t === "desk" || t === "plant") return true;
+  return m.npcs.some(n => n.x === x && n.y === y);
+}
+
+// ---------- Render ----------
+const cv = $("#cv"), cx = cv.getContext("2d");
+cv.width = MW * T * S; cv.height = MH * T * S; cx.imageSmoothingEnabled = false;
+let world = 0, player = { x: 10, y: 8, px: 10 * T, py: 8 * T, dir: "down", moving: false, frame: 0, path: [] };
+const others = {}; // id -> presence
+
+function drawMap(c, m, t) {
+  const th = m.theme;
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    const tt = m.tiles[y * MW + x];
+    if (m.wid === 0) { drawHubTile(c, tt, x, y, t); continue; }
+    drawGround(c, th, x, y);
+    if (tt === "deco") drawDeco(c, th, x, y, t);
+    if (tt === "ob") drawObstacle(c, th, x, y, t);
+    if (tt === "exit") { R(c, "#1b1730", x * T, y * T, T, T); R(c, "#ffd84a", x * T + 3, y * T + 2, 10, 2); c.fillStyle = "rgba(255,216,74," + (.4 + Math.sin(t / 200) * .3) + ")"; c.fillRect(x * T + 2, y * T + 4, 12, 12); }
+  }
+}
+function drawHubTile(c, tt, x, y, t) {
+  const P = x * T, Q = y * T;
+  if (tt === "wall") { R(c, y <= 1 ? "#6d5a8e" : "#5b4a78", P, Q, T, T); if (y === 1) { R(c, "#8a76ad", P, Q, T, 3); R(c, "#4a3b66", P, Q + 14, T, 2); } return; }
+  // suelo de madera
+  R(c, (x + y) % 2 ? "#e2c48f" : "#d9b981", P, Q, T, T); R(c, "rgba(0,0,0,.06)", P, Q + 15, T, 1);
+  if (tt === "board") { R(c, "#5b4a78", P, Q, T, T); R(c, OUT, P, Q + 2, T, 11); R(c, "#2f6b4a", P, Q + 3, T, 9); c.fillStyle = "#e8f5e9"; if (x % 2) { c.fillRect(P + 2, Q + 5, 10, 1); c.fillRect(P + 2, Q + 8, 7, 1); } else { c.fillRect(P + 3, Q + 5, 9, 1); c.fillRect(P + 5, Q + 8, 6, 1); } }
+  if (tt === "desk") { R(c, OUT, P, Q + 3, T, 11); R(c, "#a86b3a", P + 1, Q + 4, 14, 7); R(c, "#8a5528", P + 1, Q + 10, 14, 3); R(c, "#ffffff", P + 4, Q + 5, 5, 3); }
+  if (tt === "plant") { R(c, OUT, P + 4, Q + 9, 8, 7); R(c, "#c0603a", P + 5, Q + 10, 6, 5); R(c, "#2f8a45", P + 3, Q + 2, 10, 8); R(c, "#4cc06e", P + 5, Q + 3, 4, 3); }
+  if (tt === "door") {
+    const id = (mapCache[0].portals.find(p => p.x === x && p.y === y) || {}).to || 9;
+    const w = WBYID[id]; const th = THEMES[w.theme];
+    R(c, OUT, P, Q, T, T); R(c, th.g1, P + 2, Q + 2, 12, 14);
+    c.fillStyle = `rgba(255,255,255,${.25 + Math.sin(t / 300 + id) * .2})`; c.fillRect(P + 3, Q + 3, 10, 12);
+    R(c, "#ffd84a", P + 5, Q - 0, 6, 2);
+    if (me && crystals(me).includes(id)) { R(c, "#7df9ff", P + 6, Q + 6, 4, 4); R(c, "#fff", P + 6, Q + 6, 1, 1); }
+    else if (me && !unlocked(id)) { R(c, OUT, P + 5, Q + 6, 6, 6); R(c, "#ffd84a", P + 6, Q + 8, 4, 3); R(c, "#ffd84a", P + 6, Q + 5, 1, 3); R(c, "#ffd84a", P + 9, Q + 5, 1, 3); }
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.font = "bold 18px 'Press Start 2P', monospace"; c.fillStyle = "#fff"; c.strokeStyle = OUT; c.lineWidth = 4; const lx = (P + 4) * S, ly = (Q + 13) * S; const lab = id === 9 ? "T" : String(id); c.strokeText(lab, lx, ly); c.fillText(lab, lx, ly); c.restore();
+  }
+}
+function drawNPC(c, n, t) {
+  const X = n.x * T, Y = n.y * T;
+  if (n.kind === "nimo") { drawFox(c, X, Y, t); return bubble(c, X, Y, "?", t); }
+  if (n.kind === "shop") { R(c, OUT, X - 2, Y + 4, 20, 12); R(c, "#d63a3a", X - 1, Y + 5, 18, 3); R(c, "#ffffff", X + 2, Y + 5, 3, 3); R(c, "#ffffff", X + 9, Y + 5, 3, 3); R(c, "#c98b3a", X - 1, Y + 8, 18, 7); drawChar(c, X, Y - 6, "down", 0, { tone: TONES[1], hair: HAIRS[4], shirt: "#ffd84a", pants: "#3a3a5a", hat: "wizard", hatc: "#e86ab0" }); return bubble(c, X, Y - 4, "$", t); }
+  if (n.kind === "fountain") { R(c, OUT, X, Y + 4, 16, 12); R(c, "#9aa4b5", X + 1, Y + 5, 14, 10); R(c, "#5aaee8", X + 3, Y + 7, 10, 5); const f = Math.floor(t / 150) % 3; R(c, "#a8dcff", X + 7, Y - f, 2, 7 + f); R(c, "#ff5a7a", X + 6, Y - 6, 4, 3); R(c, "#ff5a7a", X + 5, Y - 5, 6, 2); return; }
+  if (n.kind === "boss") { drawBoss(c, X - 8, Y - 14, 1, t, m_th(), !bossReady(world)); return; }
+  if (n.quick) { drawSpecial(c, X, Y, 10, t, "#f7c86a"); if (!me.done[n.qid]) bubble(c, X, Y, "?", t); return; }
+  const ch = n.ch, look = ch.look;
+  if (look === 12) drawFox(c, X, Y, t);
+  else if (NPC_LOOKS[look]) drawChar(c, X, Y, "down", Math.floor(t / 600) % 2 ? 0 : 0, NPC_LOOKS[look]);
+  else drawSpecial(c, X, Y, look, t, ({ 1: "#9ad8ff", 5: "#c9a0ff", 7: "#7df9ff", 9: "#ffd0f0" })[world]);
+  if (!me.done[ch.id]) bubble(c, X, Y, "!", t); else { R(c, "#2fb36a", X + 11, Y - 4, 6, 6); R(c, "#fff", X + 12, Y - 2, 1, 1); R(c, "#fff", X + 13, Y - 1, 1, 1); R(c, "#fff", X + 14, Y - 3, 1, 2); }
+}
+function drawFox(c, X, Y, t) { const b = Math.floor(t / 400) % 2; R(c, "rgba(0,0,0,.2)", X + 2, Y + 14, 12, 2); if (FOX.complete) c.drawImage(FOX, X, Y - 1 - b, 16, 16); }
+function bubble(c, X, Y, s, t) { const b = Math.floor(t / 300) % 2; R(c, OUT, X + 10, Y - 7 - b, 7, 8); R(c, "#ffffff", X + 11, Y - 6 - b, 5, 6); c.fillStyle = s === "!" ? "#e63946" : s === "$" ? "#2a9d8f" : "#3a5bd9"; if (s === "!") { c.fillRect(X + 13, Y - 5 - b, 1, 3); c.fillRect(X + 13, Y - 1 - b, 1, 1); } else if (s === "?") { c.fillRect(X + 12, Y - 5 - b, 3, 1); c.fillRect(X + 14, Y - 4 - b, 1, 1); c.fillRect(X + 13, Y - 3 - b, 1, 1); c.fillRect(X + 13, Y - 1 - b, 1, 1); } else { c.fillRect(X + 12, Y - 5 - b, 3, 1); c.fillRect(X + 12, Y - 4 - b, 1, 1); c.fillRect(X + 12, Y - 3 - b, 3, 1); c.fillRect(X + 14, Y - 2 - b, 1, 1); c.fillRect(X + 12, Y - 1 - b, 3, 1); } }
+
+function nameTag(c, X, Y, txt, col) {
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.font = "bold 13px 'Press Start 2P', monospace"; c.font = "bold 14px VT323, monospace";
+  const w = c.measureText(txt).width + 8, x = (X + 8) * S - w / 2, y = (Y - 6) * S - 16;
+  c.fillStyle = "rgba(27,23,48,.8)"; c.fillRect(x, y, w, 16); c.fillStyle = col || "#fff"; c.fillText(txt, x + 4, y + 12); c.restore();
+}
+
+let lastT = 0;
+function render(t) {
+  const m = getMap(world);
+  cx.setTransform(S, 0, 0, S, 0, 0);
+  drawMap(cx, m, t);
+  // entidades ordenadas por y
+  const ents = [];
+  m.npcs.forEach(n => ents.push({ y: n.y * T, f: () => drawNPC(cx, n, t) }));
+  Object.values(others).forEach(o => { if (o.world !== world || now() - o.seen > 15000) return; o.rx += (o.x * T - o.rx) * .25; o.ry += (o.y * T - o.ry) * .25; const mv = Math.abs(o.x * T - o.rx) + Math.abs(o.y * T - o.ry) > 1; if (o.pet) ents.push({ y: o.ry - 1, f: () => drawPet(cx, o.rx - 8, o.ry + 4, o.pet, t) }); ents.push({ y: o.ry, f: () => { drawChar(cx, o.rx, o.ry, o.dir || "down", mv ? Math.floor(t / 120) : 0, lookOf(o)); nameTag(cx, o.rx, o.ry, o.name + (o.media ? " 🎙" : ""), "#ffe9a8"); } }); });
+  if (me.pet) { const pt = player.petPos || (player.petPos = { x: player.px, y: player.py }); const off = { up: [0, 10], down: [0, -10], left: [10, 0], right: [-10, 0] }[player.dir]; pt.x += (player.px + off[0] - pt.x) * .08; pt.y += (player.py + off[1] - pt.y) * .08; ents.push({ y: pt.y, f: () => drawPet(cx, pt.x + 2, pt.y + 4, me.pet, t) }); }
+  ents.push({ y: player.py, f: () => { if (has("aura")) { cx.fillStyle = `rgba(255,216,74,${.25 + Math.sin(t / 200) * .15})`; cx.fillRect(player.px - 2, player.py - 4, 20, 22); } drawChar(cx, player.px, player.py, player.dir, player.moving ? Math.floor(t / 120) : 0, lookOf(me)); nameTag(cx, player.px, player.py, me.name, "#9bf6ff"); } });
+  ents.sort((a, b) => a.y - b.y).forEach(e => e.f());
+}
+
+// ---------- Movimiento ----------
+const keys = {};
+function tryMove(dir) {
+  if (player.moving || modalOpen()) return;
+  player.dir = dir;
+  const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[dir];
+  const nx = player.x + d[0], ny = player.y + d[1], m = getMap(world);
+  const portal = m.portals.find(p => p.x === nx && p.y === ny);
+  if (portal) { if (portal.to && !unlocked(portal.to)) { toast(portal.to === 9 ? "🔒 La Torre se abre con 4 💎 (o 30 retos hechos)" : `🔒 Supera 3 retos de <b>${esc(WBYID[portal.to - 1].name)}</b> para abrir esta puerta`); sfx.bad(); return; } enterWorld(portal.to); return; }
+  if (solid(m, nx, ny)) { sendPresence(); return; }
+  player.x = nx; player.y = ny; player.moving = true; sendPresence(); me.px = nx; me.py = ny; saveSoon();
+}
+function stepAnim(dt) {
+  if (!player.moving) return;
+  const tx = player.x * T, ty = player.y * T, sp = dt * (has("boots") ? .17 : .11);
+  player.px += Math.sign(tx - player.px) * Math.min(sp, Math.abs(tx - player.px));
+  player.py += Math.sign(ty - player.py) * Math.min(sp, Math.abs(ty - player.py));
+  if (player.px === tx && player.py === ty) {
+    player.moving = false;
+    if (player.path.length) { const nxt = player.path.shift(); if (nxt === "talk") interact(); else tryMove(nxt); }
+  }
+}
+function heldDir() { if (keys.ArrowUp || keys.w || keys.W) return "up"; if (keys.ArrowDown || keys.s || keys.S) return "down"; if (keys.ArrowLeft || keys.a || keys.A) return "left"; if (keys.ArrowRight || keys.d || keys.D) return "right"; return pad; }
+let pad = null;
+function loop(t) {
+  const dt = Math.min(50, t - lastT); lastT = t;
+  if (me && !IS_PROF) {
+    if (!player.moving && !modalOpen()) { const h = heldDir(); if (h) { player.path = []; tryMove(h); } else if (player.path.length) { const nxt = player.path.shift(); if (nxt === "talk") interact(); else tryMove(nxt); } }
+    stepAnim(dt);
+    render(t);
+  }
+  if (IS_PROF && profView) renderProf(t);
+  requestAnimationFrame(loop);
+}
+function facing() { const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[player.dir]; return [player.x + d[0], player.y + d[1]]; }
+function interact() {
+  if (modalOpen()) return;
+  const [fx, fy] = facing(), m = getMap(world);
+  let n = m.npcs.find(n => n.x === fx && n.y === fy);
+  if (!n) n = m.npcs.find(n => Math.abs(n.x - player.x) + Math.abs(n.y - player.y) === 1);
+  if (!n) return;
+  sfx.talk();
+  if (n.kind === "nimo") return openNimo();
+  if (n.kind === "shop") return openShop();
+  if (n.kind === "fountain") { me.lives = maxLives(); save(); updateHud(); sfx.crystal(); return dialog("Bebes de la Fuente del Feedback... ¡Recuperas todas las vidas! ❤️ Vuelve cuando lo necesites.", "Fuente de recuperación"); }
+  if (n.kind === "boss") return openBoss();
+  if (n.quick) return openQuick(n);
+  if (me.done[n.ch.id]) return openChallenge(n.ch);
+  talk(splitPages(`${n.ch.text}`), n.ch.npc, { look: n.ch.look }, () => openChallenge(n.ch));
+}
+// clic para moverse
+cv.addEventListener("click", e => {
+  if (!me || modalOpen()) return;
+  const r = cv.getBoundingClientRect(); const x = Math.floor((e.clientX - r.left) / r.width * MW), y = Math.floor((e.clientY - r.top) / r.height * MH);
+  const m = getMap(world);
+  const npc = m.npcs.find(n => n.x === x && n.y === y);
+  const portal = m.portals.find(p => p.x === x && p.y === y);
+  const goals = [];
+  if (npc) [[0, 1, "up"], [0, -1, "down"], [1, 0, "left"], [-1, 0, "right"]].forEach(([a, b, d]) => goals.push([x + a, y + b, d]));
+  else if (portal) [[0, 1, "up"], [0, -1, "down"], [1, 0, "left"], [-1, 0, "right"]].forEach(([a, b, d]) => goals.push([x + a, y + b, d]));
+  else goals.push([x, y, null]);
+  const path = bfs(m, [player.x, player.y], goals);
+  if (!path) return;
+  player.path = path.moves;
+  if (npc) { player.path.push(path.face); player.path.push("talk"); }
+  if (portal) player.path.push(path.face);
+  if (!player.moving && player.path.length) { const nxt = player.path.shift(); if (nxt === "talk") interact(); else tryMove(nxt); }
+});
+function bfs(m, s, goals) {
+  const key = (x, y) => x + "," + y, prev = {}; const q = [s]; prev[key(...s)] = null;
+  const gs = goals.filter(g => !solid(m, g[0], g[1]) || (g[0] === s[0] && g[1] === s[1]));
+  while (q.length) {
+    const [x, y] = q.shift();
+    const g = gs.find(g => g[0] === x && g[1] === y);
+    if (g) { const moves = []; let k = key(x, y); while (prev[k]) { moves.unshift(prev[k].d); k = prev[k].k; } return { moves, face: g[2] }; }
+    for (const [a, b, d] of [[0, -1, "up"], [0, 1, "down"], [-1, 0, "left"], [1, 0, "right"]]) { const nx = x + a, ny = y + b, k = key(nx, ny); if (k in prev || solid(m, nx, ny)) continue; if (m.portals.some(p => p.x === nx && p.y === ny)) continue; prev[k] = { k: key(x, y), d }; q.push([nx, ny]); }
+  }
+  return null;
+}
+document.addEventListener("keydown", e => {
+  if (e.target.matches("input, textarea, select")) { if (e.key === "Escape") e.target.blur(); return; }
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) e.preventDefault();
+  keys[e.key] = true;
+  if (talkState) { if (e.key === " " || e.key === "Enter" || e.key === "e" || e.key === "E") talkNext(); if (e.key === "Escape") talkSkip(); return; }
+  if (e.key === " " || e.key === "Enter" || e.key === "e" || e.key === "E") interact();
+  if (e.key === "Escape") closeModal();
+});
+document.addEventListener("keyup", e => { keys[e.key] = false; });
+document.querySelectorAll("[data-pad]").forEach(b => {
+  const d = b.dataset.pad;
+  const on = e => { e.preventDefault(); if (d === "a") { if (talkState) talkNext(); else interact(); } else pad = d; };
+  const off = e => { e.preventDefault(); if (pad === d) pad = null; };
+  b.addEventListener("pointerdown", on); b.addEventListener("pointerup", off); b.addEventListener("pointerleave", off); b.addEventListener("pointercancel", off);
+});
+
+function enterWorld(to) {
+  sfx.door();
+  const from = world;
+  world = to;
+  if (to === 0) { const [x, y] = doorSpawn(from || 1); place(x, y, "down"); }
+  else { place(10, 13, "up"); toast(`<b>${esc(WBYID[to].name)}</b><br><small>${esc(WBYID[to].tema)}</small>`); dialog(WBYID[to].intro, WBYID[to].name); }
+  me.world = world; save(); updateHud(); sendPresence(); voiceWorldChanged(); playMusic();
+}
+function m_th() { return world ? WBYID[world].theme : "hub"; }
+function playMusic() { MUSIC.play(world ? WBYID[world].theme : "hub"); }
+function place(x, y, dir) { if (me) { me.px = x; me.py = y; } player.x = x; player.y = y; player.px = x * T; player.py = y * T; player.dir = dir; player.moving = false; player.path = []; }
+
+// ---------- HUD / toasts ----------
+function updateHud() {
+  if (!me) return;
+  $("#hudName").textContent = me.name;
+  $("#hudWorld").textContent = world ? WBYID[world].name : "Aula Nimo";
+  $("#hudCoins").textContent = me.coins;
+  $("#hudCrys").textContent = crystals(me).length + "/9";
+  $("#hudDone").textContent = doneCount(me) - Object.keys(me.done).filter(k => k.includes("q")).length + "/" + totalChallenges();
+  $("#hudLives").textContent = "❤️".repeat(Math.max(0, Math.min(me.lives, maxLives()))) + "🖤".repeat(Math.max(0, maxLives() - me.lives));
+  $("#hudAbil").innerHTML = ABIL.filter(a => has(a.id)).map(a => `<span title="${esc(a.name + ": " + a.desc)}">${a.ic}</span>`).join("") || `<span title="Derrota a los guardianes para ganar habilidades" style="opacity:.5">🔒</span>`;
+}
+function toast(html, ms = 2600) { const d = document.createElement("div"); d.className = "toast"; d.innerHTML = html; $("#toasts").appendChild(d); setTimeout(() => d.classList.add("out"), ms); setTimeout(() => d.remove(), ms + 500); }
+function addCoins(n, why, raw) { if (!raw && has("magnet")) n = Math.round(n * 1.5); me.coins += n; save(); updateHud(); sfx.coin(); toast(`🪙 +${n} ${esc(why || "")}`); sendPresence(true); }
+
+// ---------- Modal ----------
+const modal = $("#modal"), mbody = $("#mbody");
+function modalOpen() { return !modal.classList.contains("hide") || !!talkState; }
+function openModal(html, cls = "") { mbody.innerHTML = html; modal.className = "modal " + cls; mbody.scrollTop = 0; }
+function closeModal() { modal.className = "modal hide"; updateHud(); }
+$("#mclose").onclick = closeModal;
+function dialog(text, who, portrait) { talk(splitPages(text), who, portrait || "fox"); }
+
+function openNimo() {
+  const c = crystals(me).length;
+  openModal(`<div class="dlg"><img src="${window.FOX_SRC}" class="foxbig"><div class="who">Nimo</div>
+  <p>¡Hola, ${esc(me.name)}! Soy Nimo, el zorro de este aula. Hay <b>8 puertas</b>, una por tema, y abajo la <b>Torre de las Dudas</b> con lo que pedisteis en el foro.</p>
+  <p>Habla con quien tenga <b style="color:#e63946">!</b>, resuelve situaciones, analiza ejemplos y abre recursos. Los <b>?</b> son vecinos con dudas rápidas. Cada mundo completo te da un 💎.</p>
+  <p>Ganas 🪙 resolviendo retos, escribiendo en el chat, ayudando a otros (te pueden dar 🙌) y el profe también reparte. Gástalas en la tienda 👕 de la esquina.</p>
+  <p>Llevas <b>${c}/9</b> cristales. ${c >= 8 ? "¡Ya casi eres leyenda!" : "¡A por ellos!"}</p>
+  <p class="mini">Controles: flechas/WASD para moverte, ESPACIO para hablar. También puedes hacer clic donde quieras ir.</p>
+  <button class="btn" id="dok">¡Entendido!</button> <button class="btn ghost" id="dsave">💾 Código de partida</button></div>`, "small");
+  $("#dok").onclick = closeModal;
+  $("#dsave").onclick = () => { save(); const code = btoa(unescape(encodeURIComponent(JSON.stringify(me)))); prompt("Tu partida se guarda sola en este navegador. Para seguir en otro dispositivo, copia este código y pégalo al entrar:", code); };
+}
+
+// ---------- Retos ----------
+function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function head(ch) { const w = WBYID[world]; return `<div class="chead"><span class="tag">${esc(w ? w.tema : "")}</span><h2>${esc(ch.title)}</h2><div class="who">${esc(ch.npc)}</div></div><p class="ctext">${esc(ch.text).replace(/\n/g, "<br>")}</p>`; }
+function linksHtml(ch) { return ch.links ? `<div class="links">${ch.links.map((l, i) => `<a href="${esc(l.url)}" target="_blank" rel="noopener" data-li="${i}">🔗 ${esc(l.label)}</a>`).join("")}</div>` : ""; }
+function fbBox(ok, text) { return `<div class="fb ${ok ? "ok" : "ko"}">${ok ? "✔ " : "✘ "}${esc(text || "")}</div>`; }
+function finish(ch, ok, tries, text, coins) {
+  const first = !me.done[ch.id];
+  const before = crystals(me);
+  me.done[ch.id] = { ok, tries, at: now() }; save();
+  sendAnswer(ch, ok, tries, text);
+  if (first) { addCoins(coins, "por «" + ch.title + "»"); sfx.ok(); const pp = petOf(); if (pp && pp.power === "coins") addCoins(5, "que ha encontrado " + pp.name, true); if (pp && pp.power === "heal" && me.lives < maxLives()) { me.lives++; save(); toast("🔥 " + pp.name + " te cura +1 ❤️"); } }
+  const after = crystals(me);
+  const nw = after.find(x => !before.includes(x));
+  if (nw) setTimeout(() => { sfx.crystal(); addCoins(COIN.crystal, "¡Cristal!"); toast(`💎 ¡Cristal de <b>${esc(WBYID[nw].name)}</b>!`, 4000); chatSys(`💎 ${me.name} ha conseguido el cristal de ${WBYID[nw].name}`); }, 600);
+  updateHud();
+}
+function helpBtn(ch) { return `<button class="btn ghost" id="help">🙋 Pedir ayuda en el chat</button>`; }
+function bindHelp(ch) { const b = $("#help"); if (b) b.onclick = () => { sendChat(`🙋 Necesito ayuda con «${ch.title}» en ${WBYID[world].name}. ¿Alguien se viene?`); b.disabled = true; b.textContent = "Ayuda pedida ✔"; openSide("chat"); }; }
+
+function loseLife() { me.lives = Math.max(0, me.lives - 1); save(); updateHud(); if (me.lives === 0) toast("💔 ¡Sin vidas! Ve a la <b>Fuente</b> del Aula o ayuda a un vecino <b>?</b> para recuperarte.", 5000); }
+setInterval(() => { if (me && !IS_PROF && me.lives < maxLives()) { me.lives++; save(); updateHud(); } }, 90000);
+function noLives() { openModal(`<div class="dlg"><div class="who">💔 Sin vidas</div><p>Necesitas recuperarte antes de seguir. Opciones:</p><p>⛲ Bebe de la <b>Fuente</b> del Aula (esquina inferior izquierda).<br>❓ Resuelve la duda de un <b>vecino</b> (cada acierto da +1 ❤️).<br>⏳ Espera: recuperas 1 vida cada minuto y medio.</p><button class="btn" id="dok">Vale</button> <button class="btn ghost" id="dgo">⛲ Ir a la Fuente</button></div>`, "small"); $("#dok").onclick = closeModal; $("#dgo").onclick = () => { closeModal(); const f = world; world = 0; place(4, 11, "left"); me.world = 0; save(); updateHud(); sendPresence(true); playMusic(); voiceWorldChanged(); }; }
+function toolsBar(ch) {
+  const b = [];
+  if (has("joker") && ["situacion", "analiza", "clasifica", "ordena"].includes(ch.type) || (has("joker") && ch.options)) b.push(`<button class="btn sm ghost" id="tJoker">🃏 Comodín (${jokers()})</button>`);
+  if (has("hint") && (ch.fb || ch.modelo)) b.push(`<button class="btn sm ghost" id="tHint">🔍 Pista</button>`);
+  if (has("skip") && !me.done[ch.id] && !(me.skips || {})[world]) b.push(`<button class="btn sm ghost" id="tSkip">⏭️ Saltar</button>`);
+  return b.length ? `<div class="tools">${b.join("")}</div>` : "";
+}
+function jokers() { me.jok = me.jok || {}; return me.jok[world] == null ? 3 : me.jok[world]; }
+function useJoker() { me.jok = me.jok || {}; me.jok[world] = jokers() - 1; save(); }
+function bindTools(ch, onJoker) {
+  const j = $("#tJoker"); if (j) { if (jokers() <= 0) j.disabled = true; j.onclick = () => { if (jokers() <= 0) return; useJoker(); onJoker(); j.textContent = `🃏 Comodín (${jokers()})`; if (jokers() <= 0) j.disabled = true; sfx.coin(); }; }
+  const h = $("#tHint"); if (h) h.onclick = () => { const txt = (ch.fb || ch.modelo || "").split(/[.:!]/)[0]; $("#fbz").innerHTML = `<div class="fb info">🔍 Pista: ${esc(txt)}...</div>`; h.disabled = true; };
+  const sk = $("#tSkip"); if (sk) sk.onclick = () => { me.skips = me.skips || {}; me.skips[world] = 1; me.done[ch.id] = { ok: true, tries: 0, skip: true, at: now() }; save(); sendAnswer(ch, true, 0, "(saltado con Pase de plan)"); closeModal(); toast("⏭️ Reto saltado"); };
+}
+function openChallenge(ch) {
+  if (me.lives <= 0 && !me.done[ch.id]) return noLives();
+  const done = me.done[ch.id];
+  let tries = 0;
+  const reHint = done ? `<div class="fb ok">✔ Ya superaste este reto. Puedes repasarlo (sin monedas).</div>` : "";
+  if (ch.type === "situacion" || (ch.type === "recurso" && ch.options)) {
+    const opts = ch.type === "situacion" ? ch.options : ch.options;
+    const order = shuffle(opts.map((o, i) => i));
+    openModal(head(ch) + (ch.sheet ? sheetHtml(ch.sheet) : "") + linksHtml(ch) + (ch.question ? `<p class="q">${esc(ch.question)}</p>` : "") + reHint + toolsBar(ch) + `<div class="opts">${order.map(i => `<button class="opt" data-i="${i}">${esc(opts[i].t)}</button>`).join("")}</div><div id="fbz"></div>${helpBtn()}`);
+    bindHelp(ch);
+    bindTools(ch, () => { const wr = [...mbody.querySelectorAll(".opt:not(:disabled)")].filter(b => !opts[+b.dataset.i].ok); shuffle(wr).slice(0, Math.max(1, wr.length - 1)).forEach(b => { b.disabled = true; b.style.opacity = .3; }); });
+    mbody.querySelectorAll(".opt").forEach(b => b.onclick = () => {
+      const o = opts[+b.dataset.i]; tries++;
+      if (o.ok) { b.classList.add("good"); mbody.querySelectorAll(".opt").forEach(x => x.disabled = true); $("#fbz").innerHTML = fbBox(true, o.fb || ch.fb) + `<button class="btn" id="cont">Continuar ▶</button>`; $("#cont").onclick = closeModal; if (!done) finish(ch, true, tries, o.t, tries === 1 ? (ch.type === "recurso" ? COIN.resource : COIN.first) : COIN.retry); }
+      else { b.classList.add("bad"); b.disabled = true; sfx.bad(); if (!done) loseLife(); $("#fbz").innerHTML = fbBox(false, (o.fb || "No es la mejor opción.") + " ¡Prueba otra!"); if (me.lives <= 0 && !done) setTimeout(noLives, 1500); }
+    });
+  } else if (ch.type === "analiza") {
+    openModal(head(ch) + reHint + toolsBar(ch) + `<div class="doc"><div class="doct">📄 ${esc(ch.doc.title)}</div>${ch.doc.lines.map((l, i) => `<button class="line" data-i="${i}">${esc(l)}</button>`).join("")}</div><div id="fbz"></div>${helpBtn()}`);
+    bindHelp(ch);
+    bindTools(ch, () => { const wr = [...mbody.querySelectorAll(".line:not(:disabled)")].filter(b => !ch.wrong.includes(+b.dataset.i)); shuffle(wr).slice(0, 2).forEach(b => { b.disabled = true; b.style.opacity = .3; }); });
+    mbody.querySelectorAll(".line").forEach(b => b.onclick = () => {
+      tries++; const i = +b.dataset.i;
+      if (ch.wrong.includes(i)) { b.classList.add(ch.pickRight ? "good" : "found"); mbody.querySelectorAll(".line").forEach(x => x.disabled = true); $("#fbz").innerHTML = fbBox(true, ch.fb) + `<button class="btn" id="cont">Continuar ▶</button>`; $("#cont").onclick = closeModal; if (!done) finish(ch, true, tries, ch.doc.lines[i], tries === 1 ? COIN.first : COIN.retry); }
+      else { b.classList.add("bad"); b.disabled = true; sfx.bad(); if (!done) loseLife(); $("#fbz").innerHTML = fbBox(false, ch.pickRight ? "Ese comentario no ayuda a mejorar. ¡Busca otro!" : "Esa está bien. ¡Sigue buscando!"); }
+    });
+  } else if (ch.type === "clasifica") {
+    const items = shuffle(ch.items.map((it, i) => ({ ...it, i })));
+    const sel = {};
+    const many = ch.cats.length > 4;
+    openModal(head(ch) + reHint + toolsBar(ch) + `<div class="cls">${items.map(it => `<div class="crow" data-i="${it.i}"><span>${esc(it.t)}</span><div class="chips">${ch.cats.map((c, k) => `<button class="chip${many ? " sm" : ""}" data-k="${k}">${esc(c)}</button>`).join("")}</div></div>`).join("")}</div><button class="btn" id="chk">Comprobar</button><div id="fbz"></div>${helpBtn()}`);
+    bindHelp(ch);
+    bindTools(ch, () => { shuffle([...mbody.querySelectorAll(".crow:not(.rok)")]).slice(0, 2).forEach(r => { const i = +r.dataset.i; sel[i] = ch.items[i].c; r.querySelectorAll(".chip").forEach(x => x.classList.toggle("on", +x.dataset.k === ch.items[i].c)); r.classList.add("rok"); }); });
+    mbody.querySelectorAll(".crow").forEach(r => r.querySelectorAll(".chip").forEach(b => b.onclick = () => { if (r.classList.contains("rok")) return; r.querySelectorAll(".chip").forEach(x => x.classList.remove("on")); b.classList.add("on"); sel[r.dataset.i] = +b.dataset.k; r.classList.remove("rko"); }));
+    $("#chk").onclick = () => {
+      if (Object.keys(sel).length < ch.items.length) { $("#fbz").innerHTML = fbBox(false, "Te falta clasificar alguno."); return; }
+      tries++; let bad = 0;
+      mbody.querySelectorAll(".crow").forEach(r => { const i = +r.dataset.i; if (sel[i] === ch.items[i].c) r.classList.add("rok"); else { r.classList.add("rko"); bad++; } });
+      if (!bad) { $("#chk").remove(); $("#fbz").innerHTML = fbBox(true, ch.fb) + `<button class="btn" id="cont">Continuar ▶</button>`; $("#cont").onclick = closeModal; if (!done) finish(ch, true, tries, "", tries === 1 ? COIN.first : COIN.retry); }
+      else { sfx.bad(); if (!done) loseLife(); $("#fbz").innerHTML = fbBox(false, `${bad} mal colocado${bad > 1 ? "s" : ""} (en rojo). Cámbialos y vuelve a comprobar.`); }
+    };
+  } else if (ch.type === "ordena") {
+    let order = shuffle(ch.items.map((x, i) => i)); if (order.every((v, i) => v === i)) order.reverse();
+    const draw = () => { $("#ord").innerHTML = order.map((i, p) => `<div class="orow" draggable="true" data-p="${p}"><b>${p + 1}</b><span>${esc(ch.items[i])}</span><button data-up="${p}">▲</button><button data-dn="${p}">▼</button></div>`).join(""); bindOrd(); };
+    openModal(head(ch) + reHint + toolsBar(ch) + `<div id="ord" class="ord"></div><button class="btn" id="chk">Comprobar</button><div id="fbz"></div>${helpBtn()}`);
+    bindHelp(ch);
+    bindTools(ch, () => { let fixed = 0; for (let k = 0; k < order.length && fixed < 2; k++) { if (order[k] !== k) { const p = order.indexOf(k); [order[k], order[p]] = [order[p], order[k]]; fixed++; } } draw(); });
+    let dragP = null;
+    function bindOrd() {
+      mbody.querySelectorAll("[data-up]").forEach(b => b.onclick = () => { const p = +b.dataset.up; if (p > 0) { [order[p - 1], order[p]] = [order[p], order[p - 1]]; draw(); } });
+      mbody.querySelectorAll("[data-dn]").forEach(b => b.onclick = () => { const p = +b.dataset.dn; if (p < order.length - 1) { [order[p + 1], order[p]] = [order[p], order[p + 1]]; draw(); } });
+      mbody.querySelectorAll(".orow").forEach(r => { r.ondragstart = () => dragP = +r.dataset.p; r.ondragover = e => e.preventDefault(); r.ondrop = () => { const to = +r.dataset.p; const [x] = order.splice(dragP, 1); order.splice(to, 0, x); draw(); }; });
+    }
+    draw();
+    $("#chk").onclick = () => {
+      tries++; const rows = mbody.querySelectorAll(".orow"); let bad = 0;
+      order.forEach((v, p) => { rows[p].classList.toggle("rok", v === p); rows[p].classList.toggle("rko", v !== p); if (v !== p) bad++; });
+      if (!bad) { $("#chk").remove(); $("#fbz").innerHTML = fbBox(true, ch.fb) + `<button class="btn" id="cont">Continuar ▶</button>`; $("#cont").onclick = closeModal; if (!done) finish(ch, true, tries, "", tries === 1 ? COIN.first : COIN.retry); }
+      else { sfx.bad(); if (!done) loseLife(); $("#fbz").innerHTML = fbBox(false, `${bad} paso${bad > 1 ? "s" : ""} fuera de sitio (en rojo).`); }
+    };
+  } else if (ch.type === "abierta" || (ch.type === "recurso" && ch.prompt)) {
+    openModal(head(ch) + linksHtml(ch) + reHint + toolsBar(ch) + `<p class="q">✍️ ${esc(ch.prompt)}</p><textarea id="ans" rows="5" placeholder="Escribe aquí tu respuesta... (le llega al profe en directo)">${esc(done && me.texts ? me.texts[ch.id] || "" : "")}</textarea><button class="btn" id="send">Enviar respuesta</button><div id="fbz"></div>`);
+    bindTools(ch, () => {});
+    $("#send").onclick = () => {
+      const v = $("#ans").value.trim(); if (v.length < 15) { $("#fbz").innerHTML = fbBox(false, "Escribe un poco más (mínimo una frase completa)."); return; }
+      me.texts = me.texts || {}; me.texts[ch.id] = v; save();
+      $("#send").remove(); $("#ans").disabled = true;
+      $("#fbz").innerHTML = `<div class="fb info">📬 ¡Enviado al profe! Compara con este ejemplo:<br><i>${esc(ch.modelo)}</i></div>` +
+        (ch.checklist ? `<div class="self"><b>Autoevalúate (como en el Tema 4):</b>${ch.checklist.map((c, i) => `<label><input type="checkbox"> ${esc(c)}</label>`).join("")}</div>` : "") + `<button class="btn" id="cont">Hecho ▶</button>`;
+      $("#cont").onclick = () => { const marks = [...mbody.querySelectorAll(".self input")].map(x => x.checked); if (!done) finish(ch, true, 1, v + (marks.length ? `  [autoevaluación: ${marks.filter(Boolean).length}/${marks.length}]` : ""), ch.type === "recurso" ? COIN.resource : COIN.open); closeModal(); };
+    };
+  } else if (ch.type === "caso") {
+    const ci = Math.floor(Math.random() * EXAM_CASES.length);
+    openModal(head(ch) + reHint + `<div class="doc"><div class="doct">📝 Caso práctico (modelo de examen)</div><p class="case">${esc(EXAM_CASES[ci])}</p></div>
+    <p class="mini">Esquema rápido (frases cortas). En el examen tendrás 2 caras; aquí practica la estructura.</p>
+    <label class="lab">a) Fundamentación teórica (3 p) · 2+ conceptos ligados al caso</label><textarea id="ca" rows="3"></textarea>
+    <label class="lab">b) Diseño (5 p) · contexto, tarea, criterios + indicadores, instrumentos, auto/coevaluación, feedback y decisión</label><textarea id="cb" rows="5"></textarea>
+    <label class="lab">c) Reflexión estratégica (2 p) · riesgos y medidas</label><textarea id="cc" rows="3"></textarea>
+    <button class="btn" id="send">Entregar al profe</button><div id="fbz"></div>`, "wide");
+    $("#send").onclick = () => {
+      const a = $("#ca").value.trim(), b = $("#cb").value.trim(), c = $("#cc").value.trim();
+      if (a.length + b.length + c.length < 60) { $("#fbz").innerHTML = fbBox(false, "Rellena los tres apartados, aunque sea con frases cortas."); return; }
+      const crit = ["a) Explico los conceptos Y los relaciono con el caso", "a) Justifico por qué lo que se hace ahora no basta", "b) Contextualizo (etapa, curso, alumnado)", "b) Criterios con indicadores observables", "b) Instrumentos coherentes con los criterios", "b) Autoevaluación o coevaluación", "b) Feedback y decisión docente con evidencias", "c) Identifico riesgos o dificultades", "c) Propongo medidas justificadas", "Hay coherencia entre a), b) y c)"];
+      $("#send").remove();
+      $("#fbz").innerHTML = `<div class="fb info">📬 Enviado. Ahora corrígete con los criterios del examen (marca lo que SÍ tienes):</div><div class="self">${crit.map(x => `<label><input type="checkbox"> ${esc(x)}</label>`).join("")}</div><p class="mini">Recuerda: si la respuesta no se relaciona con el caso o no hay coherencia entre apartados, máximo 0,5 puntos.</p><button class="btn" id="cont">Terminar ▶</button>`;
+      $("#cont").onclick = () => { const k = [...mbody.querySelectorAll(".self input")].filter(x => x.checked).length; if (!done) finish(ch, true, 1, `CASO: ${EXAM_CASES[ci]}\n a) ${a}\n b) ${b}\n c) ${c}\n [autoevaluación ${k}/10]`, 60); else sendAnswer(ch, true, 1, `CASO (repaso): ${EXAM_CASES[ci]}\n a) ${a}\n b) ${b}\n c) ${c}`); closeModal(); toast(`Te has puesto ${k}/10 criterios. ${k >= 8 ? "¡Muy bien!" : "Revisa lo que no marcaste."}`, 4000); };
+    };
+  }
+  mbody.querySelectorAll("[data-li]").forEach(a => a.addEventListener("click", () => sendAnswer(ch, null, 0, "Abrió recurso: " + a.textContent, "link")));
+  const ct = mbody.querySelector(".ctext"); if (ct && petOf()) { ct.insertAdjacentHTML("afterend", petBar(ch)); bindPet(ch); }
+  if (["abierta", "caso"].includes(ch.type) || ch.prompt) { const fz = $("#fbz"); if (fz) fz.insertAdjacentHTML("afterend", `<button class="btn sm ghost" id="seewall">📜 Ver qué han respondido otros</button>`); $("#seewall").onclick = () => openWall(ch.title); }
+}
+function sheetHtml(sheet) { return `<div class="sheet">${sheet.map(r => `<div><b>${esc(r[0])}</b> ${esc(r[1])}</div>`).join("")}</div>`; }
+function openQuick(n) {
+  const q = n.quick, done = me.done[n.qid];
+  openModal(`<div class="dlg"><div class="who">Vecino con dudas</div><p>Oye, tengo una duda... ¿esto es verdad?</p><p class="q">${esc(q.q)}</p>${done ? fbBox(true, "Ya me ayudaste con esto. ¡Gracias!") : ""}<div class="opts two"><button class="opt" data-v="1">✔ Verdadero</button><button class="opt" data-v="0">✘ Falso</button></div><div id="fbz"></div></div>`, "small");
+  mbody.querySelectorAll(".opt").forEach(b => b.onclick = () => {
+    const ok = (b.dataset.v === "1") === q.a; mbody.querySelectorAll(".opt").forEach(x => x.disabled = true); b.classList.add(ok ? "good" : "bad");
+    $("#fbz").innerHTML = fbBox(ok, (ok ? "¡Gracias! " : "Mmm, creo que no... ") + q.fb) + `<button class="btn" id="cont">Continuar ▶</button>`; $("#cont").onclick = closeModal;
+    if (!done) { me.done[n.qid] = { ok, tries: 1, at: now() }; save(); if (ok) { addCoins(COIN.quick, "por resolver una duda"); if (me.lives < maxLives()) { me.lives++; save(); updateHud(); toast("❤️ +1 vida"); } } else sfx.bad(); sendAnswer({ id: n.qid, title: "Duda rápida: " + q.q }, ok, 1, ok ? "acierta" : "falla"); }
+  });
+}
+
+
+// ---------- Guardianes ----------
+const BOSS_NAMES = { 1: "Gólem del Examen Final", 2: "Hidra Memorística", 3: "Espectro de la Nota a Ojo", 4: "Sombra del Trabajo Ajeno", 5: "Eco del «Muy bien»", 6: "Kraken de los Puntos", 7: "Golem de Datos sin Sentido", 8: "Dragón del Caos Evaluativo", 9: "El Gran Olvido" };
+function bossReady(wid) { const w = WBYID[wid]; return w && inWorld(me, wid) >= Math.min(4, w.challenges.length); }
+function bossQuestions(wid) {
+  const pool = [];
+  const worlds = wid === 9 ? WORLDS : [WBYID[wid]];
+  (wid === 9 ? Object.values(QUICK).flat() : QUICK[wid] || []).forEach(q => pool.push({ q: q.q, a: q.a, fb: q.fb }));
+  worlds.forEach(w => w.challenges.forEach(ch => {
+    if (ch.type === "situacion") { const ok = ch.options.find(o => o.ok), ko = shuffle(ch.options.filter(o => !o.ok))[0]; pool.push({ q: `«${ch.title}»: ${ok.t}`, a: true, fb: ok.fb, pre: "¿Buena decisión?" }); pool.push({ q: `«${ch.title}»: ${ko.t}`, a: false, fb: ko.fb, pre: "¿Buena decisión?" }); }
+    if (ch.type === "clasifica") { shuffle(ch.items).slice(0, 2).forEach((it, k) => { const right = k % 2 === 0; const cat = right ? ch.cats[it.c] : ch.cats[(it.c + 1) % ch.cats.length]; pool.push({ q: `«${it.t}» → ${cat}`, a: right, fb: `Va en: ${ch.cats[it.c]}.`, pre: "¿Bien clasificado?" }); }); }
+    if (ch.type === "analiza" && !ch.pickRight) { const bad = ch.doc.lines[ch.wrong[0]]; pool.push({ q: bad, a: false, fb: ch.fb, pre: "¿Es correcto?" }); }
+  }));
+  return shuffle(pool).slice(0, wid === 9 ? 10 : 7);
+}
+function openBoss() {
+  const wid = world, w = WBYID[wid], name = BOSS_NAMES[wid];
+  if (me.boss[wid]) return dialog(`${name} ya fue derrotado. Su poder ahora es tuyo: ${ABIL.find(a => a.w === wid).ic} ${ABIL.find(a => a.w === wid).name}.`, name);
+  if (!bossReady(wid)) return talk([`Zzz... Soy ${name}. Solo despierto cuando alguien ha superado ${Math.min(4, w.challenges.length)} retos de este mundo.`, `Llevas ${inWorld(me, wid)}. ¡Vuelve cuando estés preparado!`], name, "boss");
+  if (me.lives <= 0) return noLives();
+  talk([`¡¿Quién osa despertarme?! Soy ${name}.`, `Responde a mis preguntas. Cada acierto me daña; cada fallo te quita una vida. ¡Tienes 20 segundos por pregunta!`], name, "boss", () => bossFight(wid));
+}
+function bossFight(wid) {
+  const qs = bossQuestions(wid), name = BOSS_NAMES[wid], maxHp = wid === 9 ? 7 : 5;
+  let hp = maxHp, i = 0, timer = null, left = 20, shield = has("shield");
+  MUSIC.play("boss");
+  openModal(`<div class="boss"><div class="bh"><b>${esc(name)}</b><div class="bar"><i id="bhp"></i></div></div><canvas id="bcv" width="192" height="200"></canvas><div class="bh me"><b>${esc(me.name)}</b> <span id="blives"></span>${shield ? " 🛡️" : ""}</div><div id="bq"></div></div>`, "boss-m");
+  const bc = $("#bcv").getContext("2d"); bc.imageSmoothingEnabled = false; let anim = true, hit = 0;
+  const th = w_theme(wid);
+  (function a(t) { if (!anim || !$("#bcv")) return; bc.clearRect(0, 0, 192, 200); bc.save(); if (hit > 0) { bc.translate((Math.random() - .5) * 10, 0); bc.globalAlpha = .6; hit--; } drawBoss(bc, 0, 0, 6, t, th, false); bc.restore(); requestAnimationFrame(a); })(0);
+  const upd = () => { $("#bhp").style.width = (hp / maxHp * 100) + "%"; $("#blives").textContent = "❤️".repeat(me.lives) + "🖤".repeat(Math.max(0, maxLives() - me.lives)); };
+  const end = win => { anim = false; clearInterval(timer); playMusic();
+    if (win) { me.boss[wid] = true; me.lives = maxLives(); save(); sfx.crystal(); addCoins(COIN.crystal + 30, "¡Guardián derrotado!"); const ab = ABIL.find(a => a.w === wid);
+      chatSys(`⚔️ ${me.name} ha derrotado a ${name} y gana ${ab.ic} ${ab.name}`); sendAnswer({ id: "boss" + wid, title: "Guardián: " + name }, true, 0, "derrotado");
+      $("#bq").innerHTML = `<div class="fb ok">🏆 ¡Has derrotado a ${esc(name)}!<br>💎 Cristal de ${esc(WBYID[wid].name)}<br>Nueva habilidad: <b>${ab.ic} ${esc(ab.name)}</b> · ${esc(ab.desc)}</div><button class="btn" id="cont">¡Genial! ▶</button>`; }
+    else { sendAnswer({ id: "boss" + wid, title: "Guardián: " + name }, false, 0, "derrotado por el guardián"); $("#bq").innerHTML = `<div class="fb ko">💔 ${esc(name)} te ha vencido... Recupera vidas en la Fuente del Aula o con los vecinos y vuelve a intentarlo. ¡Ahora sabes más!</div><button class="btn" id="cont">Volver</button>`; }
+    $("#cont").onclick = closeModal; updateHud(); };
+  const ask = () => {
+    upd(); if (hp <= 0) return end(true); if (me.lives <= 0) return end(false); if (i >= qs.length) { i = 0; }
+    const q = qs[i++]; left = 20;
+    $("#bq").innerHTML = `<div class="btimer"><i id="bt"></i></div><p class="bpre">${esc(q.pre || "¿Verdadero o falso?")}</p><p class="q">${esc(q.q)}</p><div class="opts two"><button class="opt" data-v="1">✔ ${q.pre ? "Sí" : "Verdadero"}</button><button class="opt" data-v="0">✘ ${q.pre ? "No" : "Falso"}</button></div><div id="bfb"></div>`;
+    clearInterval(timer); timer = setInterval(() => { left -= .1; const e = $("#bt"); if (e) e.style.width = (left / 20 * 100) + "%"; if (left <= 0) { clearInterval(timer); resolve(null); } }, 100);
+    const resolve = v => {
+      clearInterval(timer); mbody.querySelectorAll(".opt").forEach(x => x.disabled = true);
+      const ok = v === q.a;
+      if (ok) { hp--; hit = 12; sfx.ok(); } else { sfx.bad(); if (shield) { shield = false; toast("🛡️ ¡El escudo te protege!"); } else { me.lives = Math.max(0, me.lives - 1); save(); } }
+      upd();
+      $("#bfb").innerHTML = fbBox(ok, (v === null ? "¡Tiempo! " : "") + (ok ? "¡Golpe certero! " : "") + (q.fb || "")) + `<button class="btn" id="bnext">${hp <= 0 ? "¡Rematar! ▶" : me.lives <= 0 ? "..." : "Siguiente ▶"}</button>`;
+      $("#bnext").onclick = ask;
+    };
+    mbody.querySelectorAll(".opt").forEach(b => b.onclick = () => resolve(b.dataset.v === "1"));
+  };
+  ask();
+}
+function w_theme(wid) { return WBYID[wid].theme; }
+
+// ---------- Diálogo máquina de escribir ----------
+let talkState = null;
+function talk(pages, who, portrait, after) {
+  const box = $("#talk"); box.classList.remove("hide");
+  talkState = { pages, i: 0, who, after, typing: null, full: false };
+  $("#tname").textContent = who || "";
+  const pc = $("#tport").getContext("2d"); pc.imageSmoothingEnabled = false; pc.clearRect(0, 0, 64, 64);
+  if (portrait === "fox" && FOX.complete) pc.drawImage(FOX, 4, 4, 56, 56);
+  else if (portrait === "boss") drawBoss(pc, 0, 0, 2, 0, m_th(), false);
+  else if (portrait && typeof portrait === "object") { pc.save(); pc.scale(3.6, 3.6); if (portrait.look && NPC_LOOKS[portrait.look]) drawChar(pc, 1, 1, "down", 0, NPC_LOOKS[portrait.look]); else if (portrait.look === 12) { if (FOX.complete) pc.drawImage(FOX, 1, 1, 15, 15); } else drawSpecial(pc, 1, 1, portrait.look || 9, 0); pc.restore(); }
+  typePage();
+}
+function typePage() {
+  const st = talkState, txt = st.pages[st.i], el = $("#ttext"); el.textContent = ""; st.full = false; let k = 0;
+  clearInterval(st.typing);
+  st.typing = setInterval(() => { k += 2; el.textContent = txt.slice(0, k); if (k % 6 === 0) sfx.talk(); if (k >= txt.length) { clearInterval(st.typing); st.full = true; } }, 22);
+  $("#tnext").textContent = st.i < st.pages.length - 1 ? "Siguiente ▶" : (st.after ? "¡Vamos! ▶" : "Cerrar ▶");
+}
+function talkNext() {
+  const st = talkState; if (!st) return;
+  if (!st.full) { clearInterval(st.typing); $("#ttext").textContent = st.pages[st.i]; st.full = true; return; }
+  if (st.i < st.pages.length - 1) { st.i++; typePage(); } else talkEnd();
+}
+function talkEnd() { const st = talkState; if (!st) return; clearInterval(st.typing); $("#talk").classList.add("hide"); talkState = null; if (st.after) st.after(); }
+function talkSkip() { const st = talkState; if (!st) return; st.i = st.pages.length - 1; talkEnd(); }
+$("#tnext").onclick = talkNext; $("#tskip").onclick = talkSkip;
+function splitPages(t) { const parts = t.split(/(?<=[.!?»])\s+/); const out = []; let cur = ""; parts.forEach(p => { if ((cur + " " + p).length > 170 && cur) { out.push(cur); cur = p; } else cur = cur ? cur + " " + p : p; }); if (cur) out.push(cur); return out; }
+
+// ---------- Mapa para el alumnado ----------
+function openMap() {
+  const live = Object.values(others).filter(o => now() - o.seen < 15000);
+  const cell = id => { const w = id ? WBYID[id] : null, here = live.filter(o => o.world === id), unl = unlocked(id), cr = id && me.boss[id];
+    return `<div class="mc ${id === world ? "here" : ""} ${unl ? "" : "lock"}" style="--g:${THEMES[w ? w.theme : "hub"].g1}"><div class="mt">${id ? id + ". " : "🏫 "}${esc(w ? w.name : "Aula Nimo")} ${cr ? "💎" : unl ? "" : "🔒"}</div>${id ? `<small>${inWorld(me, id)}/${w.challenges.length} retos</small>` : ""}
+    <div class="mp">${id === world ? `<span class="you">⭐ ${esc(me.name)}</span>` : ""}${here.map(o => `<span>${esc(o.name)}${has("tp") && unl && id !== world ? ` <button class="btn sm" data-tp="${esc(o.id)}">🌀</button>` : ""}</span>`).join("")}</div></div>`; };
+  openModal(`<div class="chead"><span class="tag">Mapa del mundo</span><h2>🗺️ ¿Dónde está todo el mundo?</h2></div>
+  <p class="mini">${has("tp") ? "🌀 Pulsa para teletransportarte junto a un compañero (solo a mundos que ya tengas desbloqueados)." : "🔒 Derrota al guardián del mundo 2 (Aldea Auténtica) para conseguir el 🌀 Teletransporte."}</p>
+  <div class="mapg">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(cell).join("")}</div>`, "wide");
+  mbody.querySelectorAll("[data-tp]").forEach(b => b.onclick = () => teleportTo(b.dataset.tp));
+}
+function teleportTo(id) {
+  const o = others[id]; if (!o) return;
+  if (!has("tp")) return toast("🔒 Necesitas la habilidad 🌀 Teletransporte (mundo 2)");
+  if (!unlocked(o.world)) return toast("🔒 Aún no has desbloqueado ese mundo");
+  closeModal(); world = o.world;
+  const m = getMap(world); const spots = [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1]].map(([a, b]) => [o.x + a, o.y + b]).filter(([x, y]) => !solid(m, x, y) && !m.portals.some(p => p.x === x && p.y === y));
+  const [x, y] = spots[0] || (world ? [10, 13] : [10, 10]); place(x, y, "down");
+  me.world = world; save(); updateHud(); sendPresence(true); voiceWorldChanged(); playMusic(); sfx.crystal(); toast(`🌀 ¡Teletransporte junto a <b>${esc(o.name)}</b>!`); renderPlayers();
+}
+$("#bMap").onclick = () => showOver();
+
+
+// ---------- Mapa principal (overworld) ----------
+let firstTime = false, overOn = false;
+const NODES = { 0: [50, 52], 1: [16, 78], 2: [12, 46], 3: [24, 18], 4: [46, 12], 5: [70, 14], 6: [86, 34], 7: [88, 66], 8: [66, 84], 9: [50, 30] };
+function drawOver(t) {
+  const c = $("#ocv").getContext("2d"), W = 960, H = 600; c.imageSmoothingEnabled = false;
+  c.fillStyle = "#3d8fd1"; c.fillRect(0, 0, W, H);
+  for (let y = 0; y < H; y += 24) for (let x = 0; x < W; x += 24) { if (hash(x, y, 3) > .93) { c.fillStyle = "#5aaee8"; c.fillRect(x + ((t / 90 + y) % 24), y, 10, 3); } }
+  // isla
+  c.fillStyle = "#f2dc9b"; blob(c, W / 2, H / 2, 440, 270, 18);
+  c.fillStyle = "#8fd16a"; blob(c, W / 2, H / 2, 410, 245, 0);
+  for (let i = 0; i < 160; i++) { const x = hash(i, 1, 9) * W, y = hash(i, 2, 9) * H; const dx = (x - W / 2) / 400, dy = (y - H / 2) / 230; if (dx * dx + dy * dy < .85) { c.fillStyle = i % 3 ? "#7fc25c" : "#a6d86f"; c.fillRect(x | 0, y | 0, 6, 3); } }
+  // caminos
+  const order = [0, 1, 2, 3, 4, 5, 6, 7, 8, 0]; c.lineWidth = 10; c.strokeStyle = "#e3cf98"; c.setLineDash([]);
+  c.beginPath(); order.forEach((id, k) => { const [x, y] = NODES[id]; const X = x / 100 * W, Y = y / 100 * H; k ? c.lineTo(X, Y) : c.moveTo(X, Y); }); c.stroke();
+  c.beginPath(); c.moveTo(NODES[0][0] / 100 * W, NODES[0][1] / 100 * H); c.lineTo(NODES[9][0] / 100 * W, NODES[9][1] / 100 * H); c.stroke();
+  c.strokeStyle = "#c9b27a"; c.lineWidth = 2; c.setLineDash([8, 8]); c.beginPath(); order.forEach((id, k) => { const [x, y] = NODES[id]; const X = x / 100 * W, Y = y / 100 * H; k ? c.lineTo(X, Y) : c.moveTo(X, Y); }); c.stroke(); c.setLineDash([]);
+  // decorado por zona
+  [1, 2, 3, 4, 5, 6, 7, 8, 9].forEach(id => { const th = THEMES[WBYID[id].theme], [x, y] = NODES[id]; c.save(); c.translate(x / 100 * W - 40, y / 100 * H - 34); c.scale(2.5, 2.5); for (let k = 0; k < 3; k++) { c.save(); c.translate(k * 11 - 6 + (k === 1 ? 6 : 0), k === 1 ? -6 : 4); drawObstacle(c, th, 0, 0, t); c.restore(); } c.restore(); });
+}
+function blob(c, cx, cy, rx, ry, off) { c.beginPath(); for (let a = 0; a <= Math.PI * 2 + .01; a += .15) { const r = 1 + Math.sin(a * 5 + off) * .05 + Math.sin(a * 3) * .04; const x = cx + Math.cos(a) * rx * r, y = cy + Math.sin(a) * ry * r; a ? c.lineTo(x, y) : c.moveTo(x, y); } c.fill(); }
+function showOver() {
+  overOn = true; $("#game").classList.add("hide"); $("#over").classList.remove("hide"); MUSIC.play("hub");
+  renderOver();
+}
+function renderOver() {
+  if (!overOn) return;
+  const live = Object.values(others).filter(o => now() - o.seen < 15000);
+  $("#ocount").textContent = `(${live.length + 1})`;
+  $("#ohint").textContent = `💎 ${crystals(me).length}/9 · ✔ ${Object.keys(me.done).length} · 🪙 ${me.coins}`;
+  $("#onodes").innerHTML = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(id => {
+    const w = WBYID[id], [x, y] = NODES[id], unl = unlocked(id), here = live.filter(o => o.world === id), done = id ? inWorld(me, id) : 0, tot = id ? w.challenges.length : 0;
+    const state = !unl ? "lock" : (id && me.boss[id]) ? "won" : (id && done) ? "prog" : "open";
+    return `<button class="onode ${state} ${id === world ? "cur" : ""}" style="left:${x}%;top:${y}%" data-ow="${id}"><span class="oic">${id === 0 ? "🏫" : id === 9 ? "🗼" : !unl ? "🔒" : me.boss[id] ? "💎" : id}</span><b>${esc(id ? w.name : "Aula Nimo")}</b>${id ? `<small>${done}/${tot}${me.boss[id] ? " · guardián ✔" : ""}</small>` : ""}${id === world ? `<em>⭐ Estás aquí</em>` : ""}<span class="ops">${here.slice(0, 6).map(o => `<i title="${esc(o.name)}">${esc(o.name.split(" ")[0])}</i>`).join("")}${here.length > 6 ? `<i>+${here.length - 6}</i>` : ""}</span></button>`;
+  }).join("");
+  $("#oplayers").innerHTML = `<div class="pl me"><b>${esc(me.name)} (tú)</b><span>📍 ${esc(world ? WBYID[world].name : "Aula Nimo")} · 💎${crystals(me).length}</span></div>` + live.map(o => `<div class="pl"><b>${esc(o.name)}</b> <i>G${esc(o.group)}</i><span>📍 ${esc(o.world ? (WBYID[o.world] || {}).name : "Aula Nimo")} · 💎${(o.cry || []).length} · ✔${(o.done || []).length}</span></div>`).join("") || "";
+  $("#onodes").querySelectorAll("[data-ow]").forEach(b => b.onclick = () => {
+    const id = +b.dataset.ow;
+    if (!unlocked(id)) { toast(id === 9 ? "🔒 La Torre se abre con 4 💎 (o 30 retos)" : `🔒 Supera 3 retos de <b>${esc(WBYID[id - 1].name)}</b> para desbloquearlo`); sfx.bad(); return; }
+    if (id === world) return leaveOver();
+    world = id; if (id === 0) place(10, 5, "up"); else place(10, 13, "up");
+    me.world = world; save(); sendPresence(true); voiceWorldChanged();
+    leaveOver(true);
+  });
+}
+function leaveOver(arrived) {
+  overOn = false; $("#over").classList.add("hide"); $("#game").classList.remove("hide"); updateHud(); playMusic(); sfx.door();
+  if (arrived && world) { toast(`<b>${esc(WBYID[world].name)}</b><br><small>${esc(WBYID[world].tema)}</small>`); dialog(WBYID[world].intro, WBYID[world].name); }
+  if (firstTime) { firstTime = false; setTimeout(openNimo, 300); }
+}
+$("#ogo").onclick = () => leaveOver();
+setInterval(() => { if (overOn) renderOver(); }, 3000);
+(function ol(t) { if (overOn && $("#ocv")) drawOver(t); requestAnimationFrame(ol); })(0);
+
+
+// ---------- Muro de respuestas ----------
+async function openWall(filterCh) {
+  openModal(`<div class="chead"><span class="tag">Muro de respuestas</span><h2>📜 Lo que ha respondido la clase</h2></div><div class="pf"><select id="wsel"><option value="">Todos los mundos</option>${ALL.map(w => `<option value="${w.id}">${w.id}. ${esc(w.name)}</option>`).join("")}</select><input id="wq" placeholder="Buscar reto o nombre" value="${esc(filterCh || "")}"></div><div id="wlist"><p class="mini">Cargando...</p></div>`, "wide");
+  let rows = wallLive.map(a => ({ t: a.t, name: a.name, group: a.group, world: a.world ? WBYID[a.world].name : "Aula", title: a.title, ok: a.ok === true ? "Sí" : a.ok === false ? "No" : "", text: a.text }));
+  if (SHEET_URL) { try { const r = await fetch(SHEET_URL + (SHEET_URL.includes("?") ? "&" : "?") + "sala=" + encodeURIComponent(SALA)); const j = await r.json(); if (Array.isArray(j)) { const seen = new Set(j.map(x => x.name + "|" + x.title)); rows = j.concat(rows.filter(x => !seen.has(x.name + "|" + x.title))); } } catch (e) {} }
+  const draw = () => {
+    const ws = $("#wsel").value, q = ($("#wq").value || "").toLowerCase(), wn = ws ? WBYID[+ws].name : "";
+    const list = rows.filter(r => r.text && String(r.text).length > 20 && (!wn || r.world === wn) && (!q || (r.title + " " + r.name).toLowerCase().includes(q))).slice(-150).reverse();
+    $("#wlist").innerHTML = list.map(r => `<div class="pa"><div><b>${esc(r.name)}</b> <i>G${esc(r.group)}</i> · ${esc(r.world)} · <u>${esc(r.title)}</u></div><pre>${esc(r.text)}</pre></div>`).join("") || `<p class="mini">Aún no hay respuestas escritas aquí. ¡Sé la primera persona!</p>`;
+  };
+  $("#wsel").onchange = draw; $("#wq").oninput = draw; draw();
+}
+$("#bWall") && ($("#bWall").onclick = () => openWall());
+// ---------- Mascotas: ayudas en los retos ----------
+function petOf() { return me && me.pet ? PETS.find(p => p.id === me.pet) : null; }
+function petBar(ch) {
+  const p = petOf(); if (!p) return "";
+  const w = world, links = [`<a href="${CAMPUS.temas}" target="_blank" rel="noopener">📚 Temas en el campus</a>`, CAMPUS.videos[w] ? `<a href="${CAMPUS.videos[w]}" target="_blank" rel="noopener">🎬 Vídeo del tema ${w}</a>` : "", `<a href="${CAMPUS.docs}" target="_blank" rel="noopener">📁 Documentación</a>`].filter(Boolean).join("");
+  if (p.power === "links") return `<div class="petbar"><canvas class="petc" data-pet="${p.id}" width="32" height="32"></canvas><span><b>${esc(p.name)}:</b> «¡Ulú! Repasa aquí antes de responder»</span><div class="links">${links}</div></div>`;
+  if (p.power === "coins" || p.power === "heal") return `<div class="petbar"><canvas class="petc" data-pet="${p.id}" width="32" height="32"></canvas><span><b>${esc(p.name)}</b> te acompaña: ${esc(p.desc)}</span></div>`;
+  return `<div class="petbar"><canvas class="petc" data-pet="${p.id}" width="32" height="32"></canvas><span><b>${esc(p.name)}</b> quiere ayudarte.</span><button class="btn sm" id="petgo">🐾 Ayuda de ${esc(p.name)}</button></div>`;
+}
+function bindPet(ch) {
+  mbody.querySelectorAll(".petc").forEach(c => { const k = c.getContext("2d"); k.imageSmoothingEnabled = false; k.scale(2, 2); drawPet(k, 2, 2, c.dataset.pet, 0); });
+  const b = $("#petgo"); if (!b) return; const p = petOf();
+  b.onclick = () => {
+    b.disabled = true; const z = $("#fbz");
+    if (p.power === "hint") { const txt = (ch.fb || ch.modelo || ch.options && (ch.options.find(o => o.ok) || {}).fb || "").split(/(?<=[.!?])\s/)[0]; z.innerHTML = `<div class="fb info">🦊 Pista de ${esc(p.name)}: ${esc(txt || "Piensa en qué problema concreto plantea el caso y qué tema lo resuelve.")}</div>`; }
+    else if (p.power === "veiled") {
+      const good = [...mbody.querySelectorAll(".opt")].find(x => ch.options && ch.options[+x.dataset.i] && ch.options[+x.dataset.i].ok) || [...mbody.querySelectorAll(".line")].find(x => ch.wrong && ch.wrong.includes(+x.dataset.i));
+      if (good) { good.classList.add("peek"); z.innerHTML = `<div class="fb info">💧 ${esc(p.name)} mira de reojo una opción... y sonríe.</div>`; }
+      else { const r = [...mbody.querySelectorAll(".crow:not(.rok)")][0]; if (r && ch.items) { const it = ch.items[+r.dataset.i]; r.querySelectorAll(".chip")[it.c].classList.add("peek"); z.innerHTML = `<div class="fb info">💧 ${esc(p.name)} señala tímidamente una casilla...</div>`; } else if (ch.items && mbody.querySelector(".orow")) { z.innerHTML = `<div class="fb info">💧 ${esc(p.name)} susurra: «el primer paso es: ${esc(ch.items[0])}»</div>`; } else z.innerHTML = `<div class="fb info">💧 ${esc(p.name)} susurra: «${esc((ch.modelo || "").slice(0, 90))}...»</div>`; }
+    }
+    else if (p.power === "remove") { const wr = [...mbody.querySelectorAll(".opt:not(:disabled)")].filter(x => ch.options && !ch.options[+x.dataset.i].ok); const wl = [...mbody.querySelectorAll(".line:not(:disabled)")].filter(x => ch.wrong && !ch.wrong.includes(+x.dataset.i)); const t = (wr.length ? wr : wl)[0]; if (t) { t.disabled = true; t.style.opacity = .3; t.style.textDecoration = "line-through"; z.innerHTML = `<div class="fb info">🤖 ${esc(p.name)} ha tachado una opción.</div>`; } else z.innerHTML = `<div class="fb info">🤖 Bip bip... aquí no puedo tachar nada.</div>`; }
+  };
+}
+
+// ---------- Tienda ----------
+function openShop() {
+  const owned = new Set(me.owned);
+  openModal(`<div class="chead"><span class="tag">Tienda de atuendos</span><h2>👕 La Sastrería de Nimo</h2><div class="who">Tienes 🪙 ${me.coins}</div></div>
+  <p class="ctext">Llegaste con lo puesto. Gana monedas en los mundos, en el chat y ayudando a otros, y desbloquea atuendos. ¡Todos verán tu nuevo look!</p>
+  <div class="shop">${SKINS.map(s => { const o = owned.has(s.id), eq = me.skin === s.id; return `<div class="sk ${eq ? "eq" : ""}"><canvas width="96" height="96" data-sk="${s.id}"></canvas><b>${esc(s.name)}</b><small>${esc(s.desc)}</small>${eq ? `<button class="btn sm" disabled>Puesto ✔</button>` : o ? `<button class="btn sm" data-eq="${s.id}">Ponérmelo</button>` : `<button class="btn sm buy" data-buy="${s.id}" ${me.coins < s.price ? "disabled" : ""}>🪙 ${s.price}</button>`}</div>`; }).join("")}</div>
+  <h3 class="shh">🐾 Mascotas (te acompañan y te ayudan)</h3>
+  <div class="shop">${PETS.map(p => { const o = (me.pets || []).includes(p.id), eq = me.pet === p.id; return `<div class="sk ${eq ? "eq" : ""}"><canvas width="96" height="96" data-pt="${p.id}"></canvas><b>${esc(p.name)}</b><small>${esc(p.desc)}</small>${eq ? `<button class="btn sm ghost" data-unpet="1">Dejar en casa</button>` : o ? `<button class="btn sm" data-pe="${p.id}">Llevar conmigo</button>` : `<button class="btn sm buy" data-pb="${p.id}" ${me.coins < p.price ? "disabled" : ""}>🪙 ${p.price}</button>`}</div>`; }).join("")}</div>
+  <div class="custom"><b>Personaliza:</b> Piel ${TONES.map((c, i) => `<button class="sw ${me.tone === i ? "on" : ""}" style="background:${c}" data-tone="${i}"></button>`).join("")} Pelo ${HAIRS.map((c, i) => `<button class="sw ${me.hair === i ? "on" : ""}" style="background:${c}" data-hair="${i}"></button>`).join("")}</div>`, "wide");
+  mbody.querySelectorAll("[data-sk]").forEach(c => { const k = c.getContext("2d"); k.imageSmoothingEnabled = false; k.scale(5, 5); drawChar(k, 1.5, 2, "down", 0, lookOf({ ...me, skin: c.dataset.sk })); });
+  mbody.querySelectorAll("[data-pt]").forEach(c => { const k = c.getContext("2d"); k.imageSmoothingEnabled = false; k.fillStyle = "#9fdc85"; k.fillRect(0, 0, 96, 96); k.scale(6, 6); drawPet(k, 3, 2, c.dataset.pt, 0); });
+  mbody.querySelectorAll("[data-pb]").forEach(b => b.onclick = () => { const p = PETS.find(x => x.id === b.dataset.pb); if (me.coins < p.price) return; me.coins -= p.price; me.pets = (me.pets || []).concat(p.id); me.pet = p.id; save(); sfx.crystal(); toast(`🐾 ¡${esc(p.name)} se une a tu aventura!`); chatSys(`🐾 ${me.name} ha adoptado a ${p.name}`); sendPresence(true); openShop(); });
+  mbody.querySelectorAll("[data-pe]").forEach(b => b.onclick = () => { me.pet = b.dataset.pe; save(); sendPresence(true); openShop(); });
+  mbody.querySelectorAll("[data-unpet]").forEach(b => b.onclick = () => { me.pet = null; save(); sendPresence(true); openShop(); });
+  mbody.querySelectorAll("[data-buy]").forEach(b => b.onclick = () => { const s = SKINS.find(x => x.id === b.dataset.buy); if (me.coins < s.price) return; me.coins -= s.price; me.owned.push(s.id); me.skin = s.id; save(); sfx.crystal(); toast(`¡Nuevo atuendo: <b>${esc(s.name)}</b>!`); chatSys(`👕 ${me.name} estrena el atuendo «${s.name}»`); sendPresence(true); openShop(); });
+  mbody.querySelectorAll("[data-eq]").forEach(b => b.onclick = () => { me.skin = b.dataset.eq; save(); sendPresence(true); openShop(); });
+  mbody.querySelectorAll("[data-tone]").forEach(b => b.onclick = () => { me.tone = +b.dataset.tone; save(); sendPresence(true); openShop(); });
+  mbody.querySelectorAll("[data-hair]").forEach(b => b.onclick = () => { me.hair = +b.dataset.hair; save(); sendPresence(true); openShop(); });
+}
+$("#bShop").onclick = () => openShop();
+$("#bHelp").onclick = () => openNimo();
+$("#bMute").onclick = () => { muted = !muted; if (MUSIC.on === muted) MUSIC.toggle(); $("#bMute").textContent = muted ? "🔇" : "🔊"; if (!muted) playMusic(); };
+
+// ---------- Red (MQTT) ----------
+let mq = null, online = false;
+const myId = (load() && load().id) || uid();
+function connect() {
+  let bi = 0;
+  const tryB = () => {
+    const url = BROKERS[bi % BROKERS.length]; bi++;
+    try {
+      mq = mqtt.connect(url, { clientId: "nl_" + uid(), clean: true, keepalive: 30, reconnectPeriod: 0, connectTimeout: 8000 });
+    } catch (e) { return setTimeout(tryB, 1500); }
+    mq.on("connect", () => { online = true; setNet(true); mq.subscribe(BASE + "/#"); mq.subscribe(`nimolearn/v1/cfg-${SALA}`); sendPresence(true); if (IS_PROF) mq.publish(BASE + "/prof", JSON.stringify({ cmd: "hello" })); });
+    mq.on("message", (topic, payload) => { let d; try { d = JSON.parse(payload.toString()); } catch (e) { return; } if (topic === `nimolearn/v1/cfg-${SALA}`) return onMsg("cfg", d); onMsg(topic.slice(BASE.length + 1), d); });
+    const down = () => { if (!online && mq._tried) return; mq._tried = true; online = false; setNet(false); try { mq.end(true); } catch (e) {} setTimeout(tryB, 2500); };
+    mq.on("close", down); mq.on("error", down);
+  };
+  tryB();
+}
+function setNet(on) { const e = $("#net"); if (e) { e.textContent = on ? "● en línea" : "○ conectando..."; e.className = on ? "on" : ""; } }
+function pub(sub, obj) { if (mq && online) mq.publish(BASE + "/" + sub, JSON.stringify(obj)); }
+let lastPres = 0, presTimer = null;
+function presenceObj() { return { id: myId, name: me.name, group: me.group, world, x: player.x, y: player.y, dir: player.dir, skin: me.skin, tone: me.tone, hair: me.hair, pet: me.pet || null, coins: me.coins, done: Object.keys(me.done), cry: crystals(me), media: voice.on ? (voice.cam ? "v" : "a") : null, peer: voice.peerId || null, t: now() }; }
+function sendPresence(force) {
+  if (!me || IS_PROF) return;
+  const n = now();
+  if (!force && n - lastPres < 120) { clearTimeout(presTimer); presTimer = setTimeout(() => sendPresence(true), 130); return; }
+  lastPres = n; pub("p/" + myId, presenceObj());
+}
+setInterval(() => sendPresence(true), 4000);
+window.addEventListener("beforeunload", () => pub("leave", { id: myId }));
+
+const roster = {}; // para el profe
+const chatLog = [];
+function onMsg(sub, d) {
+  if (sub.startsWith("p/")) {
+    if (d.id === myId) return;
+    const o = others[d.id] || (others[d.id] = { rx: d.x * T, ry: d.y * T });
+    if (o.world !== d.world) { o.rx = d.x * T; o.ry = d.y * T; }
+    Object.assign(o, d, { seen: now() });
+    roster[d.id] = Object.assign(roster[d.id] || {}, d, { seen: now() });
+    if (!IS_PROF) { renderPlayers(); voiceSync(); } else profDirty = true;
+  } else if (sub === "leave") { delete others[d.id]; if (roster[d.id]) roster[d.id].seen = 0; renderPlayers(); profDirty = true; voiceDrop(d.id); }
+  else if (sub === "chat") { chatLog.push(d); if (chatLog.length > 300) chatLog.shift(); renderChat(); if (IS_PROF) profChat(d); else if (d.id !== myId && !sideOpen("chat")) { $("#bChat").classList.add("ping"); } }
+  else if (sub === "ans") { if (IS_PROF) profAns(d); else if (d.kind !== "link" && d.id !== myId) { wallLive.push(d); if (wallLive.length > 500) wallLive.shift(); } }
+  else if (sub === "cfg") { if (d.sheet && d.sheet !== SHEET_URL) { SHEET_URL = d.sheet; localStorage.setItem("nimolearn_sheet", SHEET_URL); } }
+  else if (sub === "kudos") { if (d.to === myId && !IS_PROF) { addCoins(COIN.kudos, `🙌 de ${d.fromName}`); } chatSys(`🙌 ${d.fromName} da las gracias a ${d.toName}`, true); }
+  else if (sub === "prof") {
+    if (IS_PROF) return;
+    if (d.cmd === "msg") { toast(`👨‍🏫 <b>Profe:</b> ${esc(d.text)}`, 7000); sfx.door(); }
+    if (d.cmd === "gather") { toast("👨‍🏫 ¡El profe os llama al Aula!", 5000); sfx.door(); if (world !== 0) { const f = world; world = 0; const [x, y] = doorSpawn(f); place(x, y, "down"); me.world = 0; save(); updateHud(); sendPresence(true); voiceWorldChanged(); } }
+    if (d.cmd === "coins" && (d.to === myId || d.to === "all")) addCoins(d.n, `del profe${d.why ? ": " + d.why : ""}`);
+    if (d.cmd === "hello") sendPresence(true);
+    if (d.cmd === "open") { me.allOpen = true; save(); toast("🔓 ¡El profe ha abierto todos los mundos!", 5000); sfx.crystal(); }
+    if (d.cmd === "lives") { me.lives = maxLives(); save(); updateHud(); toast("❤️ ¡El profe os ha curado a todos!", 4000); }
+  }
+}
+function sendAnswer(ch, ok, tries, text, kind) {
+  const d = { id: myId, name: me.name, group: me.group, world, ch: ch.id, title: ch.title, ok, tries, text: (text || "").slice(0, 3000), kind: kind || "ans", t: now() };
+  pub("ans", d);
+  if (d.kind !== "link") wallLive.push(d);
+  if (SHEET_URL && /^https:\/\/script\.google(usercontent)?\.com\//.test(SHEET_URL) && d.kind !== "link") { try { fetch(SHEET_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(Object.assign({}, d, { worldName: world ? WBYID[world].name : "Aula", sala: SALA })) }); } catch (e) {} }
+}
+
+// ---------- Chat y jugadores ----------
+let chatCoins = 0;
+function sendChat(text, scope) {
+  text = text.trim().slice(0, 400); if (!text) return;
+  const msg = { id: myId, name: IS_PROF ? "👨‍🏫 Profe" : me.name, group: IS_PROF ? "" : me.group, world: IS_PROF ? -1 : world, text, scope: scope || chatScope, t: now(), prof: IS_PROF };
+  pub("chat", msg);
+  if (!online) { chatLog.push(msg); renderChat(); }
+  if (!IS_PROF && chatCoins < COIN.chatMax) { chatCoins += COIN.chat; me.coins += COIN.chat; save(); updateHud(); }
+}
+function chatSys(text, local) { const m = { sys: true, text, t: now(), scope: "all" }; if (local) { chatLog.push(m); renderChat(); } else pub("chat", m); }
+let chatScope = "all";
+function renderChat() {
+  const box = $("#chatlog"); if (!box) return;
+  const list = chatLog.filter(m => IS_PROF || m.scope === "all" || m.sys || m.prof || m.world === world || m.id === myId).slice(-120);
+  box.innerHTML = list.map(m => m.sys ? `<div class="cm sys">${esc(m.text)}</div>` : `<div class="cm ${m.prof ? "prof" : ""} ${m.id === myId ? "mine" : ""}"><b>${esc(m.name)}</b>${m.group ? `<i>G${esc(m.group)}</i>` : ""}${m.scope !== "all" && m.world >= 0 ? `<i>📍${esc(m.world ? WBYID[m.world].name : "Aula")}</i>` : ""}<span>${esc(m.text)}</span></div>`).join("");
+  box.scrollTop = box.scrollHeight;
+}
+$("#chatform") && ($("#chatform").onsubmit = e => { e.preventDefault(); const i = $("#chatin"); sendChat(i.value); i.value = ""; });
+document.querySelectorAll("[data-scope]").forEach(b => b.onclick = () => { chatScope = b.dataset.scope; document.querySelectorAll("[data-scope]").forEach(x => x.classList.toggle("on", x === b)); renderChat(); });
+const kudosGiven = new Set();
+function renderPlayers() {
+  const box = $("#plist"); if (!box || IS_PROF) return;
+  const live = Object.values(others).filter(o => now() - o.seen < 15000);
+  $("#pcount").textContent = live.length + 1;
+  box.innerHTML = [`<div class="pl me"><b>${esc(me.name)} (tú)</b><span>📍 ${esc(world ? WBYID[world].name : "Aula Nimo")}</span></div>`].concat(live.sort((a, b) => (a.world === world ? -1 : 1)).map(o => `<div class="pl"><b>${esc(o.name)}</b> <i>G${esc(o.group)}</i>${o.media ? " 🎙" : ""}<span>📍 ${esc(o.world ? (WBYID[o.world] || {}).name : "Aula Nimo")} · 💎${(o.cry || []).length}</span><div class="pb">${o.world !== world && has("tp") && unlocked(o.world) ? `<button class="btn sm" data-go="${esc(o.id)}">🌀 Ir con ${esc(o.name.split(" ")[0])}</button>` : ""}<button class="btn sm ghost" data-ku="${esc(o.id)}" ${kudosGiven.has(o.id) ? "disabled" : ""} title="Dale las gracias si te ha ayudado (+${COIN.kudos} 🪙 para esa persona)">🙌</button></div></div>`)).join("");
+  box.querySelectorAll("[data-go]").forEach(b => b.onclick = () => teleportTo(b.dataset.go));
+  box.querySelectorAll("[data-ku]").forEach(b => b.onclick = () => { const o = others[b.dataset.ku]; if (!o || kudosGiven.has(o.id)) return; kudosGiven.add(o.id); pub("kudos", { from: myId, fromName: me.name, to: o.id, toName: o.name }); renderPlayers(); });
+}
+setInterval(() => { if (!IS_PROF && me) renderPlayers(); }, 5000);
+function sideOpen(tab) { return document.body.classList.contains("side-" + tab); }
+function openSide(tab) { ["chat", "players", "voice"].forEach(x => document.body.classList.remove("side-" + x)); document.body.classList.add("side-" + tab); document.querySelectorAll(".stab").forEach(b => b.classList.toggle("on", b.dataset.tab === tab)); if (tab === "chat") $("#bChat").classList.remove("ping"); }
+document.querySelectorAll(".stab").forEach(b => b.onclick = () => openSide(b.dataset.tab));
+$("#bChat") && ($("#bChat").onclick = () => { document.body.classList.toggle("side-open"); openSide("chat"); });
+
+// ---------- Voz y cámara (WebRTC con PeerJS) ----------
+const voice = { on: false, cam: false, stream: null, peer: null, peerId: null, calls: {} };
+async function voiceStart(cam) {
+  try {
+    voice.stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: cam ? { width: 320, height: 240 } : false });
+  } catch (e) { toast("No se pudo acceder al micro/cámara. Revisa los permisos del navegador."); return; }
+  voice.on = true; voice.cam = !!cam;
+  addTile("me", IS_PROF ? "Profe" : me.name + " (tú)", voice.stream, true);
+  if (!voice.peer) {
+    voice.peerId = `nimolearn-${SALA}-${IS_PROF ? "profe" : myId}-${uid().slice(0, 4)}`;
+    voice.peer = new Peer(voice.peerId, { debug: 0 });
+    voice.peer.on("open", () => { sendPresence(true); voiceSync(); if (IS_PROF) profVoicePresence(); });
+    voice.peer.on("call", call => {
+      if (!voice.on) { call.close(); return; }
+      call.answer(voice.stream); hookCall(call, call.peer);
+    });
+    voice.peer.on("error", e => { if (String(e.type) === "unavailable-id") return; console.warn(e); });
+  } else { sendPresence(true); voiceSync(); }
+  updateVoiceUI();
+}
+function voiceStop() {
+  Object.values(voice.calls).forEach(c => { try { c.close(); } catch (e) {} }); voice.calls = {};
+  if (voice.stream) voice.stream.getTracks().forEach(t => t.stop()); voice.stream = null; voice.on = false; voice.cam = false;
+  $("#tiles").innerHTML = ""; sendPresence(true); if (IS_PROF) profVoicePresence(); updateVoiceUI();
+}
+function hookCall(call, pid) {
+  voice.calls[pid] = call;
+  call.on("stream", s => { const o = Object.values(IS_PROF ? roster : others).find(x => x.peer === pid); addTile(pid, o ? o.name : (pid.includes("-profe-") ? "Profe" : "Compañero"), s, false); });
+  call.on("close", () => { removeTile(pid); delete voice.calls[pid]; });
+  call.on("error", () => { removeTile(pid); delete voice.calls[pid]; });
+}
+function voiceRoomOf(o) { return o.world; }
+let profVoiceWorld = 0;
+function myVoiceRoom() { return IS_PROF ? profVoiceWorld : world; }
+function voiceSync() {
+  if (!voice.on || !voice.peer || !voice.peer.open) return;
+  const pool = Object.values(IS_PROF ? roster : others).concat(profPeer ? [profPeer] : []);
+  const want = new Set(pool.filter(o => o.peer && o.media && now() - (o.seen || 0) < 15000 && voiceRoomOf(o) === myVoiceRoom()).map(o => o.peer));
+  // llamar solo si mi id es "mayor" para no duplicar
+  want.forEach(pid => { if (!voice.calls[pid] && voice.peerId > pid) { const c = voice.peer.call(pid, voice.stream); if (c) hookCall(c, pid); } });
+  Object.keys(voice.calls).forEach(pid => { if (!want.has(pid)) { try { voice.calls[pid].close(); } catch (e) {} removeTile(pid); delete voice.calls[pid]; } });
+}
+let profPeer = null; // presencia de voz del profe
+function voiceDrop(id) { const o = others[id] || roster[id]; if (o && o.peer && voice.calls[o.peer]) { voice.calls[o.peer].close(); } }
+function voiceWorldChanged() { if (voice.on) { Object.values(voice.calls).forEach(c => { try { c.close(); } catch (e) {} }); voice.calls = {}; document.querySelectorAll("#tiles .tile:not(.me)").forEach(t => t.remove()); setTimeout(voiceSync, 600); } updateVoiceUI(); }
+function addTile(id, name, stream, mine) {
+  let t = document.querySelector(`#tiles [data-t="${CSS.escape(id)}"]`);
+  if (!t) { t = document.createElement("div"); t.className = "tile" + (mine ? " me" : ""); t.dataset.t = id; t.innerHTML = `<video autoplay playsinline ${mine ? "muted" : ""}></video><span></span>`; $("#tiles").appendChild(t); }
+  t.querySelector("video").srcObject = stream; t.querySelector("span").textContent = name;
+  t.classList.toggle("audio", !stream.getVideoTracks().length);
+}
+function removeTile(id) { const t = document.querySelector(`#tiles [data-t="${CSS.escape(id)}"]`); if (t) t.remove(); }
+function updateVoiceUI() {
+  const st = $("#vstate"); if (!st) return;
+  const room = myVoiceRoom();
+  st.innerHTML = voice.on ? `En la llamada de <b>${esc(room ? WBYID[room].name : "Aula Nimo")}</b> ${voice.cam ? "con cámara" : "con micro"}` : `Habla con quien esté en <b>tu mismo mundo</b>. Al cambiar de mundo cambias de sala.`;
+  $("#vjoin").style.display = voice.on ? "none" : ""; $("#vjoincam").style.display = voice.on ? "none" : ""; $("#vleave").style.display = voice.on ? "" : "none";
+  $("#vmute").style.display = voice.on ? "" : "none";
+}
+$("#vjoin").onclick = () => voiceStart(false);
+$("#vjoincam").onclick = () => voiceStart(true);
+$("#vleave").onclick = () => voiceStop();
+$("#vmute").onclick = () => { if (!voice.stream) return; const a = voice.stream.getAudioTracks()[0]; a.enabled = !a.enabled; $("#vmute").textContent = a.enabled ? "🎙️ Silenciar" : "🔇 Activar micro"; };
+setInterval(() => voiceSync(), 3000);
+
+// ---------- Inscripción ----------
+function showLogin() {
+  $("#login").classList.remove("hide");
+  const prev = load();
+  $("#lgroup").innerHTML = GROUPS.map(g => `<option value="${esc(g)}">Grupo ${esc(g)}</option>`).join("") + `<option value="otro">Otro</option>`;
+  const st = { tone: prev ? prev.tone : 0, hair: prev ? prev.hair : 0 };
+  if (localStorage.getItem("nimolearn_key") === "ok") $("#lkey").closest(".lcol").querySelectorAll("#lkey").forEach(e => { e.previousElementSibling.style.display = "none"; e.style.display = "none"; });
+  if (prev) { $("#lname").value = prev.name; $("#lgroup").value = prev.group; $("#lcont").textContent = "¡Continuar aventura! ▶"; }
+  const pv = $("#lprev"), pk = pv.getContext("2d"); pk.imageSmoothingEnabled = false;
+  let f = 0;
+  const drawPrev = () => { pk.setTransform(1, 0, 0, 1, 0, 0); pk.clearRect(0, 0, 120, 120); pk.setTransform(6, 0, 0, 6, 0, 0); drawChar(pk, 2, 3, ["down", "left", "up", "right"][Math.floor(f / 8) % 4], f % 2, lookOf({ tone: st.tone, hair: st.hair, skin: prev ? prev.skin : "aprendiz" })); };
+  const iv = setInterval(() => { f++; drawPrev(); }, 220); drawPrev();
+  $("#ltone").innerHTML = TONES.map((c, i) => `<button type="button" class="sw ${i === st.tone ? "on" : ""}" style="background:${c}" data-i="${i}"></button>`).join("");
+  $("#lhair").innerHTML = HAIRS.map((c, i) => `<button type="button" class="sw ${i === st.hair ? "on" : ""}" style="background:${c}" data-i="${i}"></button>`).join("");
+  $("#ltone").onclick = e => { const b = e.target.closest("[data-i]"); if (!b) return; st.tone = +b.dataset.i; $("#ltone").querySelectorAll(".sw").forEach(x => x.classList.toggle("on", x === b)); drawPrev(); };
+  $("#lhair").onclick = e => { const b = e.target.closest("[data-i]"); if (!b) return; st.hair = +b.dataset.i; $("#lhair").querySelectorAll(".sw").forEach(x => x.classList.toggle("on", x === b)); drawPrev(); };
+  let imported = null;
+  $("#limport").onclick = () => { const c = prompt("Pega tu código de partida:"); if (!c) return; try { imported = JSON.parse(decodeURIComponent(escape(atob(c.trim())))); delete imported.id; $("#lname").value = imported.name || ""; toast("💾 Partida cargada: pulsa Entrar"); } catch (e) { toast("Código no válido"); } };
+  $("#lform").onsubmit = e => {
+    e.preventDefault();
+    const name = $("#lname").value.trim().replace(/\s+/g, " ").slice(0, 24); if (name.length < 2) { $("#lname").focus(); return; }
+    if (localStorage.getItem("nimolearn_key") !== "ok") { if ($("#lkey").value.trim() !== ACCESS_KEY) { toast("🔒 Clave de acceso incorrecta"); sfx.bad(); $("#lkey").focus(); return; } localStorage.setItem("nimolearn_key", "ok"); }
+    clearInterval(iv);
+    me = Object.assign({ id: myId, coins: 0, done: {}, owned: ["aprendiz"], skin: "aprendiz", world: 0, texts: {}, lives: 3, boss: {} }, prev || {}, { name, group: $("#lgroup").value, tone: st.tone, hair: st.hair });
+    if (imported) Object.assign(me, imported, { name, group: $("#lgroup").value });
+    if (me.lives == null) me.lives = 3; me.boss = me.boss || {};
+    save();
+    $("#login").classList.add("hide");
+    world = me.world || 0;
+    const m0 = getMap(world);
+    if (me.px != null && !solid(m0, me.px, me.py) && !m0.portals.some(p => p.x === me.px && p.y === me.py)) place(me.px, me.py, "down"); else if (world) place(10, 13, "up"); else place(10, 5, "up");
+    connect(); updateHud(); renderPlayers(); updateVoiceUI(); MUSIC.play("hub");
+    sfx.door(); firstTime = !prev;
+    showOver();
+    chatSys(`👋 ${me.name} (Grupo ${me.group}) ha entrado en el aula`);
+  };
+}
+
+// ---------- PANEL DEL PROFESOR ----------
+let profView = false, profDirty = true, profWorld = 0;
+const answers = JSON.parse(localStorage.getItem(LS + "_prof_ans") || "[]");
+function showProf() {
+  const ok = sessionStorage.getItem("nl_prof") === "1" || prompt("PIN del profe:") === PROF_PIN;
+  if (!ok) { document.body.innerHTML = "<p style='padding:40px;font:20px monospace'>PIN incorrecto.</p>"; return; }
+  sessionStorage.setItem("nl_prof", "1");
+  document.body.classList.add("prof");
+  $("#profp").classList.remove("hide"); profView = true;
+  const link = location.href.split("?")[0] + `?sala=${SALA}` + (Q.get("grupos") ? `&grupos=${Q.get("grupos")}` : "");
+  $("#plink").value = link;
+  $("#psala").textContent = SALA;
+  $("#pworlds").innerHTML = [0].concat(ALL.map(w => w.id)).map(id => `<button class="wbtn" data-w="${id}">${id ? id + ". " + esc(WBYID[id].name) : "🏫 Aula Nimo"}<span data-wc="${id}">0</span></button>`).join("");
+  $("#pworlds").onclick = e => { const b = e.target.closest("[data-w]"); if (!b) return; profWorld = +b.dataset.w; document.querySelectorAll(".wbtn").forEach(x => x.classList.toggle("on", x === b)); };
+  document.querySelector(".wbtn").classList.add("on");
+  $("#pfilter").innerHTML = `<option value="">Todos los mundos</option>` + ALL.map(w => `<option value="${w.id}">${w.id}. ${esc(w.name)}</option>`).join("");
+  $("#pfilter").onchange = renderAnswers; $("#ponlyopen").onchange = renderAnswers;
+  $("#pmsgf").onsubmit = e => { e.preventDefault(); const v = $("#pmsg").value.trim(); if (!v) return; pub("prof", { cmd: "msg", text: v }); $("#pmsg").value = ""; toast("Mensaje enviado a todos"); };
+  $("#psheet").value = SHEET_URL;
+  $("#psheetb").onclick = () => { const u = $("#psheet").value.trim(); if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/.test(u)) { toast("Pega la URL de la app web (https://script.google.com/macros/s/.../exec)"); return; } SHEET_URL = u; localStorage.setItem("nimolearn_sheet", u); if (mq && online) mq.publish(`nimolearn/v1/cfg-${SALA}`, JSON.stringify({ sheet: u }), { retain: true }); toast("✔ Hoja conectada: el alumnado ya envía allí sus respuestas"); };
+  $("#popen").onclick = () => { if (confirm("¿Abrir todos los mundos (y la Torre) a todo el alumnado?")) { pub("prof", { cmd: "open" }); toast("Mundos abiertos"); } };
+  $("#plives").onclick = () => { pub("prof", { cmd: "lives" }); toast("Vidas restauradas"); };
+  $("#pgather").onclick = () => { pub("prof", { cmd: "gather" }); toast("Llamada al aula enviada"); };
+  $("#pcoinsall").onclick = () => { const n = +prompt("¿Cuántas monedas a TODOS?", "20"); if (n > 0) pub("prof", { cmd: "coins", to: "all", n, why: "regalo de clase" }); };
+  $("#pcsv").onclick = exportCsv;
+  $("#pclear").onclick = () => { if (confirm("¿Borrar el registro de respuestas guardado en ESTE navegador?")) { answers.length = 0; localStorage.setItem(LS + "_prof_ans", "[]"); renderAnswers(); } };
+  $("#pchatf").onsubmit = e => { e.preventDefault(); sendChat($("#pchatin").value, "all"); $("#pchatin").value = ""; };
+  $("#pvjoin").onclick = () => { profVoiceWorld = profWorld; voiceStart(false); setTimeout(updateProfVoice, 300); };
+  $("#pvleave").onclick = () => { voiceStop(); updateProfVoice(); };
+  connect(); renderAnswers();
+  setInterval(() => { if (profDirty) { renderRoster(); profDirty = false; } }, 1000);
+  setInterval(renderRoster, 5000);
+}
+function profVoicePresence() { pub("p/profe", { id: "profe", name: "👨‍🏫 Profe", group: "", world: profVoiceWorld, x: 10, y: 7, dir: "down", skin: "leyenda", tone: 1, hair: 0, media: voice.on ? "a" : null, peer: voice.peerId, prof: true, t: now() }); }
+setInterval(() => { if (IS_PROF && voice.on) profVoicePresence(); }, 4000);
+function updateProfVoice() { $("#pvstate").textContent = voice.on ? `🎙 Hablando en ${profVoiceWorld ? WBYID[profVoiceWorld].name : "Aula Nimo"}` : "Elige un mundo arriba y únete a su sala de voz."; }
+const pc = $("#pcv"), px = pc ? pc.getContext("2d") : null;
+if (pc) { pc.width = MW * T * S; pc.height = MH * T * S; px.imageSmoothingEnabled = false; }
+function renderProf(t) {
+  if (!px) return;
+  const m = getMap(profWorld);
+  px.setTransform(S, 0, 0, S, 0, 0);
+  const saveMe = me; me = me || { done: {}, boss: {}, lives: 3 };
+  drawMap(px, m, t);
+  const sw = world; world = profWorld; m.npcs.forEach(n => drawNPC(px, n, t)); world = sw;
+  Object.values(roster).filter(o => o.world === profWorld && !o.prof && now() - o.seen < 15000).forEach(o => { o.rx = o.rx == null ? o.x * T : o.rx + (o.x * T - o.rx) * .25; o.ry = o.ry == null ? o.y * T : o.ry + (o.y * T - o.ry) * .25; drawChar(px, o.rx, o.ry, o.dir || "down", 0, lookOf(o)); nameTag(px, o.rx, o.ry, o.name, "#ffe9a8"); });
+  me = saveMe;
+}
+function renderRoster() {
+  const list = Object.values(roster).filter(o => !o.prof).sort((a, b) => (b.done || []).length - (a.done || []).length);
+  const live = list.filter(o => now() - o.seen < 15000);
+  $("#pcountp").textContent = `${live.length} conectados · ${list.length} en total`;
+  [0].concat(ALL.map(w => w.id)).forEach(id => { const e = document.querySelector(`[data-wc="${id}"]`); if (e) e.textContent = live.filter(o => o.world === id).length; });
+  const tc = totalChallenges();
+  $("#proster").innerHTML = `<tr><th>Alumno/a</th><th>G</th><th>Dónde</th><th>💎</th><th>Retos</th><th>🪙</th><th>Mundos (✔ retos)</th><th></th></tr>` + list.map(o => {
+    const on = now() - o.seen < 15000, d = new Set(o.done || []);
+    const per = ALL.map(w => { const n = w.challenges.filter(c => d.has(c.id)).length; return `<span class="mw ${n === w.challenges.length ? "full" : n ? "half" : ""}" title="${esc(w.name)}">${n}</span>`; }).join("");
+    const nret = [...d].filter(x => !x.includes("q")).length;
+    return `<tr class="${on ? "" : "off"}"><td><b>${esc(o.name)}</b>${o.media ? " 🎙" : ""}</td><td>${esc(o.group)}</td><td>${on ? esc(o.world ? WBYID[o.world].name : "Aula") : "desconectado"}</td><td>${(o.cry || []).length}</td><td>${nret}/${tc}</td><td>${o.coins || 0}</td><td class="mws">${per}</td><td><button class="btn sm" data-gc="${esc(o.id)}">+🪙</button> <button class="btn sm ghost" data-see="${esc(o.id)}">Ver</button></td></tr>`;
+  }).join("");
+  $("#proster").querySelectorAll("[data-gc]").forEach(b => b.onclick = () => { const n = +prompt("¿Cuántas monedas? (p. ej. por resolver dudas)", "20"); if (n > 0) { const why = prompt("Motivo (opcional)", "por ayudar") || ""; pub("prof", { cmd: "coins", to: b.dataset.gc, n, why }); toast("Monedas enviadas"); } });
+  $("#proster").querySelectorAll("[data-see]").forEach(b => b.onclick = () => { $("#pwho").value = roster[b.dataset.see].name; renderAnswers(); });
+}
+function profAns(d) { if (d.kind === "link") { (roster[d.id] = roster[d.id] || {}).links = ((roster[d.id] || {}).links || 0) + 1; } answers.push(d); if (answers.length > 3000) answers.shift(); localStorage.setItem(LS + "_prof_ans", JSON.stringify(answers)); renderAnswers(); }
+function renderAnswers() {
+  const box = $("#pans"); if (!box) return;
+  const wf = $("#pfilter").value, onlyOpen = $("#ponlyopen").checked, who = ($("#pwho").value || "").toLowerCase();
+  const list = answers.filter(a => (!wf || String(a.world) === wf) && (!onlyOpen || (a.text && a.text.length > 25 && a.kind !== "link")) && (!who || (a.name || "").toLowerCase().includes(who))).slice(-200).reverse();
+  box.innerHTML = list.map(a => `<div class="pa ${a.kind === "link" ? "lk" : a.ok ? "ok" : a.ok === false ? "ko" : ""}"><div><b>${esc(a.name)}</b> <i>G${esc(a.group)}</i> · ${esc(a.world ? (WBYID[a.world] || {}).name : "Aula")} · <u>${esc(a.title)}</u> ${a.kind === "link" ? "🔗" : a.ok ? "✔" : "✘"}${a.tries > 1 ? ` (${a.tries} intentos)` : ""} <small>${new Date(a.t).toLocaleTimeString()}</small></div>${a.text ? `<pre>${esc(a.text)}</pre>` : ""}</div>`).join("") || "<p class='mini'>Aquí irán apareciendo las respuestas en directo.</p>";
+}
+$("#pwho") && ($("#pwho").oninput = renderAnswers);
+function profChat(d) { renderChat(); }
+function exportCsv() {
+  const rows = [["hora", "alumno", "grupo", "mundo", "reto", "correcto", "intentos", "texto"]].concat(answers.map(a => [new Date(a.t).toLocaleString(), a.name, a.group, a.world ? (WBYID[a.world] || {}).name : "Aula", a.title, a.ok, a.tries, (a.text || "").replace(/\n/g, " ")]));
+  const csv = "﻿" + rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\n");
+  const blob = new Blob([csv], { type: "text/csv" }); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `nimolearn-${SALA}-respuestas.csv`; a.click();
+}
+$("#pcopy") && ($("#pcopy").onclick = () => { $("#plink").select(); navigator.clipboard && navigator.clipboard.writeText($("#plink").value); toast("Enlace copiado"); });
+
+if (Q.has("debug")) window.__nl = { openChallenge, openBoss, bossFight, openShop, openMap, enterWorld: w => { world = w; }, me: () => me, setMe: o => Object.assign(me, o), openQuick, talkSkip };
+// ---------- Arranque ----------
+document.querySelectorAll(".sala").forEach(e => e.textContent = SALA);
+if (IS_PROF) { $("#login").classList.add("hide"); showProf(); } else showLogin();
+requestAnimationFrame(loop);
+})();

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Nimolearn · Repaso final</title>
+<link rel="icon" href="__FOX__">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>__CSS__</style>
+</head>
+<body>
+<!-- INSCRIPCIÓN -->
+<section id="login" class="hide">
+  <div class="sky"><i class="cl c1"></i><i class="cl c2"></i><i class="cl c3"></i><div class="hills"></div></div>
+  <div class="lbox">
+    <img class="llogo" src="__FOX__" alt="Nimolearn">
+    <h1>NIMOLEARN</h1>
+    <div class="lsub">Repaso final · Evaluación en las Metodologías Activas</div>
+    <form id="lform" autocomplete="off">
+      <div class="lgrid">
+        <div class="lcol">
+          <label>Tu nombre</label>
+          <input id="lname" maxlength="24" placeholder="Nombre y primer apellido" required>
+          <label>Clave de acceso</label>
+          <input id="lkey" type="password" placeholder="La clave que te ha dado el profe" autocomplete="off">
+          <label>Tu grupo</label>
+          <select id="lgroup"></select>
+          <label>Piel</label><div id="ltone" class="sws"></div>
+          <label>Pelo</label><div id="lhair" class="sws"></div>
+        </div>
+        <div class="lcol prev"><canvas id="lprev" width="120" height="120"></canvas><small>Empiezas como <b>Aprendiz</b>.<br>Gana 🪙 y desbloquea 10 atuendos.</small></div>
+      </div>
+      <button class="btn big" id="lcont">¡Entrar al aula! ▶</button>
+      <div class="mini">Sala: <b class="sala"></b> · Tu progreso se guarda solo en este navegador. <a href="#" id="limport">¿Tienes código de partida?</a></div>
+    </form>
+  </div>
+  <div class="press">PRESS START · 8 mundos · 1 torre · 41 retos</div>
+</section>
+
+<!-- MAPA PRINCIPAL -->
+<section id="over" class="hide">
+  <div class="ohead"><img src="__FOX__" class="hlogo"><h1>Mapa de Nimolearn</h1><span id="ohint"></span><button class="btn" id="ogo">Continuar donde lo dejé ▶</button></div>
+  <div class="obody"><div class="omap" id="omap"><canvas id="ocv" width="960" height="600"></canvas><div id="onodes"></div></div>
+  <aside class="oside"><h3>👥 Jugadores activos <span id="ocount"></span></h3><div id="oplayers"></div><p class="mini">Pulsa un lugar desbloqueado para viajar allí. Los lugares se iluminan a medida que avanzas.</p></aside></div>
+</section>
+
+<!-- JUEGO -->
+<section id="game" class="hide">
+  <header class="hud">
+    <img src="__FOX__" class="hlogo" alt="">
+    <div class="hcol"><b id="hudName"></b><span>📍 <span id="hudWorld"></span></span></div>
+    <div class="stat" title="Monedas">🪙 <b id="hudCoins">0</b></div>
+    <div class="stat" title="Cristales (mundos completos)">💎 <b id="hudCrys">0/9</b></div>
+    <div class="stat" title="Retos superados">✔ <b id="hudDone">0</b></div>
+    <div class="stat" id="hudLives" title="Vidas"></div>
+    <div class="stat abil" id="hudAbil" title="Habilidades"></div>
+    <span id="net">○ conectando...</span>
+    <div class="hbtns">
+      <button class="btn sm" id="bMap">🗺️ Mapa</button>
+      <button class="btn sm" id="bShop">👕 Tienda</button>
+      <button class="btn sm" id="bWall">📜 Muro</button>
+      <button class="btn sm ghost" id="bHelp">❓</button>
+      <button class="btn sm ghost" id="bMute">🔊</button>
+      <button class="btn sm" id="bChat">💬</button>
+    </div>
+  </header>
+  <main class="stage">
+    <div class="screen"><canvas id="cv"></canvas>
+      <div class="pad"><button data-pad="up">▲</button><button data-pad="left">◀</button><button data-pad="right">▶</button><button data-pad="down">▼</button><button data-pad="a" class="a">A</button></div>
+    </div>
+    <aside class="side">
+      <nav><button class="stab on" data-tab="chat">💬 Chat</button><button class="stab" data-tab="players">👥 <span id="pcount">1</span></button><button class="stab" data-tab="voice">🎙️ Voz</button></nav>
+      <div class="pane p-chat">
+        <div class="scopes"><button class="on" data-scope="all">Todos</button><button data-scope="world">Mi mundo</button></div>
+        <div id="chatlog"></div>
+        <form id="chatform"><input id="chatin" maxlength="400" placeholder="Hola, ¿dónde estáis? Me voy con vosotros..."><button class="btn sm">➤</button></form>
+      </div>
+      <div class="pane p-players"><div id="plist"></div><p class="mini">🙌 = dar las gracias a quien te ayude (+10 🪙 para esa persona).</p></div>
+      <div class="pane p-voice">
+        <p id="vstate"></p>
+        <button class="btn" id="vjoin">🎙️ Unirme con micro</button>
+        <button class="btn" id="vjoincam">📷 Unirme con cámara</button>
+        <button class="btn ghost" id="vmute">🎙️ Silenciar</button>
+        <button class="btn ghost" id="vleave">Salir de la llamada</button>
+        <div id="tiles"></div>
+        <p class="mini">Conexión directa entre navegadores (WebRTC). Usa auriculares para evitar eco.</p>
+      </div>
+    </aside>
+  </main>
+</section>
+
+<!-- PANEL DEL PROFESOR -->
+<section id="profp" class="hide">
+  <header class="phead"><img src="__FOX__" class="hlogo"><h1>Panel del profe · Nimolearn</h1><span class="tag">Sala <b class="sala" id="psala"></b></span><span id="pcountp"></span><span id="net">○ conectando...</span></header>
+  <div class="pbar">
+    <input id="plink" readonly><button class="btn sm" id="pcopy">Copiar enlace alumnado</button>
+    <form id="pmsgf"><input id="pmsg" placeholder="Mensaje a todos (aparece en pantalla)"><button class="btn sm">📣 Enviar</button></form>
+    <input id="psheet" placeholder="URL de la app de Google (hoja de respuestas)" style="width:330px"><button class="btn sm" id="psheetb">🔗 Conectar hoja</button>
+    <button class="btn sm" id="pgather">🏫 Todos al aula</button><button class="btn sm" id="popen">🔓 Abrir todos los mundos</button><button class="btn sm" id="plives">❤️ Curar a todos</button><button class="btn sm" id="pcoinsall">🪙 Monedas a todos</button>
+  </div>
+  <div class="pgrid">
+    <div class="pmap"><div id="pworlds" class="wbtns"></div><canvas id="pcv"></canvas>
+      <div class="pvoice"><span id="pvstate">Elige un mundo arriba y únete a su sala de voz.</span> <button class="btn sm" id="pvjoin">🎙 Unirme a este mundo</button> <button class="btn sm ghost" id="pvleave">Salir</button><div id="tiles"></div></div>
+    </div>
+    <div class="pchat"><h3>💬 Chat en directo</h3><div id="chatlog"></div><form id="pchatf"><input id="pchatin" placeholder="Escribe como profe..."><button class="btn sm">➤</button></form></div>
+    <div class="ptable"><h3>👥 Alumnado y progreso</h3><table id="proster"></table></div>
+    <div class="pfeed"><h3>📬 Respuestas en directo</h3>
+      <div class="pf"><select id="pfilter"></select><input id="pwho" placeholder="Filtrar por nombre"><label><input type="checkbox" id="ponlyopen"> Solo respuestas escritas</label><button class="btn sm" id="pcsv">⬇ CSV</button><button class="btn sm ghost" id="pclear">Borrar</button></div>
+      <div id="pans"></div></div>
+  </div>
+</section>
+
+<div id="modal" class="modal hide"><div class="mwrap"><button id="mclose" title="Cerrar (Esc)">✕</button><div id="mbody"></div></div></div>
+<div id="toasts"></div>
+<div id="talk" class="hide"><canvas id="tport" width="64" height="64"></canvas><div class="tbody"><b id="tname"></b><p id="ttext"></p></div><div class="tbtns"><button class="btn sm" id="tnext">Siguiente ▶</button><button class="btn sm ghost" id="tskip">Omitir ⏭</button></div></div>
+<div id="rotate"><div>📱↻</div><p>Gira el móvil en horizontal para jugar a Nimolearn</p></div>
+
+<script>window.FOX_SRC="__FOX__";</script>
+<script>__MQTT__</script>
+<script>__PEER__</script>
+<script>__MUSIC__</script>
+<script>__CONTENT__</script>
+<script>__FORUM__</script>
+<script>__GFX__</script>
+<script>__GAME__</script>
+</body>
+</html>
