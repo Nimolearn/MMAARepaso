@@ -111,6 +111,7 @@ function buildWorld(w) {
   const npcs = w.challenges.map(c => ({ x: c.pos[0], y: c.pos[1], ch: c }));
   (QUICK[w.id] || []).forEach((q, i) => npcs.push({ x: i ? 12 : 7, y: i ? 12 : 2, quick: q, qid: `${w.id}q${i}` }));
   npcs.push({ x: 10, y: 1, kind: "boss" });
+  if (TEMA_RESUMEN[w.id]) npcs.push({ x: 8, y: 12, kind: "sign" });
   const start = [10, 13];
   const clear = new Set();
   const keep = (x, y) => clear.add(x + "," + y);
@@ -229,6 +230,7 @@ function drawNPC(c, n, t) {
   if (n.kind === "nimo") { drawFox(c, X, Y, t); return bubble(c, X, Y, "?", t); }
   if (n.kind === "shop") { R(c, OUT, X - 2, Y + 4, 20, 12); R(c, "#d63a3a", X - 1, Y + 5, 18, 3); R(c, "#ffffff", X + 2, Y + 5, 3, 3); R(c, "#ffffff", X + 9, Y + 5, 3, 3); R(c, "#c98b3a", X - 1, Y + 8, 18, 7); drawChar(c, X, Y - 6, "down", 0, { tone: TONES[1], hair: HAIRS[4], shirt: "#ffd84a", pants: "#3a3a5a", hat: "wizard", hatc: "#e86ab0" }); return bubble(c, X, Y - 4, "$", t); }
   if (n.kind === "fountain") { R(c, OUT, X, Y + 4, 16, 12); R(c, "#9aa4b5", X + 1, Y + 5, 14, 10); R(c, "#5aaee8", X + 3, Y + 7, 10, 5); const f = Math.floor(t / 150) % 3; R(c, "#a8dcff", X + 7, Y - f, 2, 7 + f); R(c, "#ff5a7a", X + 6, Y - 6, 4, 3); R(c, "#ff5a7a", X + 5, Y - 5, 6, 2); return; }
+  if (n.kind === "sign") { R(c, OUT, X + 7, Y + 8, 3, 8); R(c, "#8a5a2b", X + 8, Y + 9, 1, 7); R(c, OUT, X, Y, 16, 10); R(c, "#d9a55b", X + 1, Y + 1, 14, 8); R(c, "#8a5a2b", X + 3, Y + 3, 10, 1); R(c, "#8a5a2b", X + 3, Y + 5, 8, 1); return bubble(c, X, Y + 2, "!", t); }
   if (n.kind === "boss") { drawBoss(c, X - 8, Y - 14, 1, t, m_th(), !bossReady(world)); return; }
   if (n.quick) { drawSpecial(c, X, Y, 10, t, "#f7c86a"); if (!me.done[n.qid]) bubble(c, X, Y, "?", t); return; }
   const ch = n.ch, look = ch.look;
@@ -308,6 +310,7 @@ function interact() {
   if (n.kind === "shop") return openShop();
   if (n.kind === "fountain") { me.lives = maxLives(); save(); updateHud(); sfx.crystal(); return dialog("Bebes de la Fuente del Feedback... ¡Recuperas todas las vidas! ❤️ Vuelve cuando lo necesites.", "Fuente de recuperación"); }
   if (n.kind === "boss") return openBoss();
+  if (n.kind === "sign") return openResumen(world);
   if (n.quick) return openQuick(n);
   if (me.done[n.ch.id]) return openChallenge(n.ch);
   talk(splitPages(`${n.ch.text}`), n.ch.npc, { look: n.ch.look }, () => openChallenge(n.ch));
@@ -1220,6 +1223,11 @@ function openProfile() {
   $("#pfnew").onclick = () => { if (!sure) { sure = true; $("#pfnew").textContent = "⚠️ ¿Seguro? Pulsa otra vez para borrar y empezar"; return; } localStorage.removeItem(LS); location.reload(); };
 }
 $("#hudName") && ($("#hudName").style.cursor = "pointer", $("#hudName").title = "Cambiar mi personaje", $("#hudName").onclick = () => me && openProfile());
+// ---------- Letrero: ideas clave del tema ----------
+function openResumen(w) { const r = TEMA_RESUMEN[w]; if (!r) return;
+  openModal(`<div class="chead"><span class="tag">Tema ${w}</span><h2>🪧 Ideas clave: ${esc(r.t)}</h2></div><ul class="ideas">${r.ideas.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+  <div class="glinks"><a class="btn" href="${CAMPUS.temas}" target="_blank" rel="noopener">📖 Leer el tema ${w} en el campus</a><button class="btn ghost" id="rok">¡A por los retos! ▶</button></div>`);
+  $("#rok").onclick = closeModal; }
 // ---------- Menciones con @ en el chat ----------
 function mentionPool() { const L = Object.values(IS_PROF ? roster : others).filter(o => now() - (o.seen || 0) < 15000 && o.name).map(o => ({ name: o.name.replace(/^👨‍🏫 /, ""), group: o.group, world: o.world }));
   if (!IS_PROF) L.push({ name: "Profe", group: "", world: -1 }); const seen = new Set(); return L.filter(x => !seen.has(x.name) && seen.add(x.name)); }

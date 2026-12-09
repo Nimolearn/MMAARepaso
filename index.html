@@ -211,6 +211,7 @@ body.prof #rotate{display:none!important}
 .emobar{display:flex;flex-wrap:wrap;gap:2px;margin:4px 0}.emobar button{background:none;border:2px solid transparent;font-size:18px;cursor:pointer;padding:0 2px}.emobar button:hover{border-color:var(--ink)}
 .gcard{border:3px solid var(--ink);padding:8px;margin:6px 0;background:#fff8e7}.gcard h3{margin:0}.glinks{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.glinks .btn{text-decoration:none}
 .mentbox{position:fixed;z-index:80;background:#fff8e7;border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);padding:4px;font-size:18px}.mentbox .mi{padding:2px 6px;cursor:pointer}.mentbox .mi.on,.mentbox .mi:hover{background:#ffd84a}.mentbox small{color:#666}.ment{color:#3a5bd9;background:#e6ecff;padding:0 2px}.cm.tome{background:#fff3b0;border-left:4px solid #e8a000}
+.ideas{font-size:20px;line-height:1.35}.ideas li{margin:6px 0}
 </style>
 </head>
 <body>
@@ -910,6 +911,16 @@ const SKINS = [
   { id: "leyenda", name: "Leyenda Dorada", price: 480, shirt: "#f5c542", pants: "#b8860b", hat: "crown", hatc: "#ffd700", cape: "#c0392b", desc: "Solo para quien domina la evaluación." }
 ];
 
+const TEMA_RESUMEN = {
+  1: { t: "Evaluación como aprendizaje", ideas: ["Evaluar no es algo del final: forma parte de la enseñanza y sirve para aprender.", "Tres momentos: inicial (de dónde parten), continua (cómo avanzan) y final (qué han logrado).", "Tres funciones: diagnóstica, reguladora (ajustar la enseñanza a tiempo) y motivadora.", "Ciclo: recoger evidencias → analizarlas → tomar decisiones de mejora.", "Formativa (para mejorar) frente a sumativa (para calificar); formadora = el alumnado se autorregula.", "Auto, co y heteroevaluación dan autonomía y metacognición. Evaluar también es incluir: adaptar sin bajar los criterios."] },
+  2: { t: "Tareas competenciales", ideas: ["Evaluar competencias es valorar cómo el alumnado usa conocimientos, habilidades y actitudes en situaciones reales.", "Tarea auténtica: problema real, producto con sentido y destinatario real.", "Criterios de relevancia y autenticidad: conectar con el contexto del alumnado y evitar ejercicios descontextualizados.", "Formatos: problemas reales, proyectos y simulaciones.", "Alinear qué se evalúa, cómo se evalúa y para qué se evalúa.", "La retroalimentación continua y la auto/coevaluación fortalecen la autorregulación."] },
+  3: { t: "Criterios y rúbricas", ideas: ["La evaluación es una herramienta de desarrollo, no solo de calificación.", "Coherencia: propósito ↔ estrategia ↔ instrumento.", "Criterios e indicadores de logro observables, compartidos y en lenguaje del alumnado.", "Rúbricas analíticas (por criterios) y holísticas (visión global), usadas desde el inicio con fin formativo.", "Listas de cotejo para el seguimiento continuo (sí/no, se observa/no se observa).", "Rúbricas digitales cuando ayudan; auto y coevaluación con las mismas rúbricas."] },
+  4: { t: "Coevaluación y autoevaluación", ideas: ["Evaluación compartida: el alumnado participa evaluándose y evaluando a sus iguales.", "Autoevaluación y coevaluación en ABP, ABR, ABJ, gamificación o flipped learning, con preguntas guía.", "Instrumentos: escalas, rúbricas compartidas, diarios reflexivos, listas de cotejo, dianas.", "Estrategias de reflexión crítica: DAFO, 3R, contrastes, revisar el propio feedback, horizonte de logro.", "Portafolio digital: reúne evidencias, reflexiones y metas, y muestra el progreso.", "Formar al alumnado para evaluar con criterios evita que puntúen por amistad."] },
+  5: { t: "Feedback efectivo", ideas: ["El feedback es un diálogo: claro, continuo, específico y comprensible.", "Feed-up: ¿adónde voy? (metas y criterios).", "Feedback: ¿cómo voy? (lo logrado y lo que falta).", "Feed-forward: ¿qué hago después? (próximos pasos concretos).", "Formatos accesibles: texto, imagen, audio y vídeo, para personalizar la devolución.", "Dejar tiempo para usar el feedback (revisión guiada); si no se usa, no sirve."] },
+  6: { t: "Evaluación gamificada", ideas: ["La gamificación evalúa, no solo motiva: debe llevar a la autorregulación y la mejora.", "Elementos: mecánicas (puntos, insignias, niveles), dinámicas y narrativa.", "Los puntos e insignias deben estar ligados a criterios de aprendizaje.", "Gamification Model Canvas para planificar el proyecto gamificado.", "Adaptar a distintos perfiles y ritmos: retos por niveles, rutas alternativas.", "Plataformas digitales para el seguimiento y el feedback. Riesgo: que solo importen las recompensas."] },
+  7: { t: "Análisis de resultados", ideas: ["El feedback regula el aprendizaje: los datos solo valen si se usan para decidir.", "Diagnóstico de ideas previas: KPSI, Q-SORT, verdadero/falso argumentado, rutina 3-2-1.", "Seguimiento en el proceso: preguntas bisagra, tickets de salida, parada de 3 minutos.", "Decidir con evidencias: avanzar, reforzar o reorientar la enseñanza.", "Comunicar el progreso con informes cualitativos, entrevistas o autoinformes, no solo un boletín.", "IA y herramientas digitales como apoyo, siempre con supervisión docente y protección de datos."] },
+  8: { t: "Plan de evaluación integral", ideas: ["Un plan integral alinea objetivos, tareas, criterios, instrumentos y competencias.", "Parte del conocimiento real del grupo.", "Combina instrumentos: rúbricas, portafolios, observación, coevaluación, dinámicas gamificadas.", "Temporaliza y secuencia: qué se evalúa en cada momento (inicio, proceso y final) y quién lo hace.", "Inclusión: DUA (múltiples formas de implicación, representación y expresión) y adaptaciones para ACNEE, ACNEAE y altas capacidades.", "Coordinación docente para evitar la sobrecarga de pruebas."] }
+};
 const CAMPUS = {
   temas: "https://campusvirtual.educacion.unir.net/mod/lti/view.php?id=362083",
   docs: "https://campusvirtual.educacion.unir.net/mod/folder/view.php?id=372619",
@@ -1428,7 +1439,7 @@ if (Q.has("profe")) document.querySelectorAll("#game #chatlog, #game #tiles, #ga
 const SALA = (Q.get("sala") || "repaso-final").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30) || "repaso-final";
 const IS_PROF = Q.has("profe");
 const PLAYPROF = !IS_PROF && Q.has("jugarprofe");
-const BUILD = "NLB1796841078";
+const BUILD = "NLB1796841211";
 // Si hay una versión nueva publicada, avisar para recargar (evita versiones viejas en caché)
 setInterval(async () => { if (location.protocol !== "https:") return; try { const t = await fetch(location.pathname + "?nocache=" + Date.now(), { cache: "no-store" }).then(r => r.text()); const m = t.match(/NLB(\d{9,})/); if (m && "NLB" + m[1] !== BUILD && !document.querySelector("#upd")) { document.body.insertAdjacentHTML("beforeend", `<div id="upd" style="position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:70;background:#ffd84a;border:3px solid #22202b;padding:8px 12px;font-family:monospace;box-shadow:4px 4px 0 #22202b">✨ Hay una versión nueva del juego <button class="btn sm" onclick="location.reload()">Actualizar</button></div>`); } } catch (e) {} }, 60000);
 const PROF_PIN = "nimo2026";
@@ -1534,6 +1545,7 @@ function buildWorld(w) {
   const npcs = w.challenges.map(c => ({ x: c.pos[0], y: c.pos[1], ch: c }));
   (QUICK[w.id] || []).forEach((q, i) => npcs.push({ x: i ? 12 : 7, y: i ? 12 : 2, quick: q, qid: `${w.id}q${i}` }));
   npcs.push({ x: 10, y: 1, kind: "boss" });
+  if (TEMA_RESUMEN[w.id]) npcs.push({ x: 8, y: 12, kind: "sign" });
   const start = [10, 13];
   const clear = new Set();
   const keep = (x, y) => clear.add(x + "," + y);
@@ -1652,6 +1664,7 @@ function drawNPC(c, n, t) {
   if (n.kind === "nimo") { drawFox(c, X, Y, t); return bubble(c, X, Y, "?", t); }
   if (n.kind === "shop") { R(c, OUT, X - 2, Y + 4, 20, 12); R(c, "#d63a3a", X - 1, Y + 5, 18, 3); R(c, "#ffffff", X + 2, Y + 5, 3, 3); R(c, "#ffffff", X + 9, Y + 5, 3, 3); R(c, "#c98b3a", X - 1, Y + 8, 18, 7); drawChar(c, X, Y - 6, "down", 0, { tone: TONES[1], hair: HAIRS[4], shirt: "#ffd84a", pants: "#3a3a5a", hat: "wizard", hatc: "#e86ab0" }); return bubble(c, X, Y - 4, "$", t); }
   if (n.kind === "fountain") { R(c, OUT, X, Y + 4, 16, 12); R(c, "#9aa4b5", X + 1, Y + 5, 14, 10); R(c, "#5aaee8", X + 3, Y + 7, 10, 5); const f = Math.floor(t / 150) % 3; R(c, "#a8dcff", X + 7, Y - f, 2, 7 + f); R(c, "#ff5a7a", X + 6, Y - 6, 4, 3); R(c, "#ff5a7a", X + 5, Y - 5, 6, 2); return; }
+  if (n.kind === "sign") { R(c, OUT, X + 7, Y + 8, 3, 8); R(c, "#8a5a2b", X + 8, Y + 9, 1, 7); R(c, OUT, X, Y, 16, 10); R(c, "#d9a55b", X + 1, Y + 1, 14, 8); R(c, "#8a5a2b", X + 3, Y + 3, 10, 1); R(c, "#8a5a2b", X + 3, Y + 5, 8, 1); return bubble(c, X, Y + 2, "!", t); }
   if (n.kind === "boss") { drawBoss(c, X - 8, Y - 14, 1, t, m_th(), !bossReady(world)); return; }
   if (n.quick) { drawSpecial(c, X, Y, 10, t, "#f7c86a"); if (!me.done[n.qid]) bubble(c, X, Y, "?", t); return; }
   const ch = n.ch, look = ch.look;
@@ -1731,6 +1744,7 @@ function interact() {
   if (n.kind === "shop") return openShop();
   if (n.kind === "fountain") { me.lives = maxLives(); save(); updateHud(); sfx.crystal(); return dialog("Bebes de la Fuente del Feedback... ¡Recuperas todas las vidas! ❤️ Vuelve cuando lo necesites.", "Fuente de recuperación"); }
   if (n.kind === "boss") return openBoss();
+  if (n.kind === "sign") return openResumen(world);
   if (n.quick) return openQuick(n);
   if (me.done[n.ch.id]) return openChallenge(n.ch);
   talk(splitPages(`${n.ch.text}`), n.ch.npc, { look: n.ch.look }, () => openChallenge(n.ch));
@@ -2643,6 +2657,11 @@ function openProfile() {
   $("#pfnew").onclick = () => { if (!sure) { sure = true; $("#pfnew").textContent = "⚠️ ¿Seguro? Pulsa otra vez para borrar y empezar"; return; } localStorage.removeItem(LS); location.reload(); };
 }
 $("#hudName") && ($("#hudName").style.cursor = "pointer", $("#hudName").title = "Cambiar mi personaje", $("#hudName").onclick = () => me && openProfile());
+// ---------- Letrero: ideas clave del tema ----------
+function openResumen(w) { const r = TEMA_RESUMEN[w]; if (!r) return;
+  openModal(`<div class="chead"><span class="tag">Tema ${w}</span><h2>🪧 Ideas clave: ${esc(r.t)}</h2></div><ul class="ideas">${r.ideas.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+  <div class="glinks"><a class="btn" href="${CAMPUS.temas}" target="_blank" rel="noopener">📖 Leer el tema ${w} en el campus</a><button class="btn ghost" id="rok">¡A por los retos! ▶</button></div>`);
+  $("#rok").onclick = closeModal; }
 // ---------- Menciones con @ en el chat ----------
 function mentionPool() { const L = Object.values(IS_PROF ? roster : others).filter(o => now() - (o.seen || 0) < 15000 && o.name).map(o => ({ name: o.name.replace(/^👨‍🏫 /, ""), group: o.group, world: o.world }));
   if (!IS_PROF) L.push({ name: "Profe", group: "", world: -1 }); const seen = new Set(); return L.filter(x => !seen.has(x.name) && seen.add(x.name)); }
