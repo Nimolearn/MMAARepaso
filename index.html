@@ -913,6 +913,7 @@ const CAMPUS = {
   temas: "https://campusvirtual.educacion.unir.net/mod/lti/view.php?id=362083",
   docs: "https://campusvirtual.educacion.unir.net/mod/folder/view.php?id=372619",
   clases: "https://campusvirtual.educacion.unir.net/mod/lti/view.php?id=362086",
+  clasePdfs: {4: [{ label: "Clase 10 · Tema 4 (problema 2)", url: "https://campusvirtual.educacion.unir.net/pluginfile.php/647035/mod_folder/content/0/Clase%2010%20-%20Tema%204%20-%20problema%202.pdf" }], 5: [{ label: "Clase 11 · Tema 5 (problema 1)", url: "https://campusvirtual.educacion.unir.net/pluginfile.php/647035/mod_folder/content/0/Clase%2011%20-%20Tema%205%20-%20Problema%201.pdf" }, { label: "Clases 12 y 13 · Tema 5 (problema 2)", url: "https://campusvirtual.educacion.unir.net/pluginfile.php/647035/mod_folder/content/0/Clase%2012%20y%2013%20-%20Tema%205%20-%20Problema%202.pdf" }, { label: "5.4 Formatos y herramientas de retroalimentación", url: "https://campusvirtual.educacion.unir.net/pluginfile.php/647035/mod_folder/content/0/5.4_Formatos_y_herramientas_de_retroalimentacion.pdf" }], 6: [{ label: "Clases 14 y 15 · Tema 6 y examen", url: "https://campusvirtual.educacion.unir.net/pluginfile.php/647035/mod_folder/content/0/Clase%2014%20y%2015%20-%20Tema%206%20y%20examen.pdf" }], 7: [{ label: "Clase 17 · Tema 7 (problema 1)", url: "https://campusvirtual.educacion.unir.net/pluginfile.php/647035/mod_folder/content/0/Clase%2017%20-%20Tema%207%20-%20Problema%201.pdf" }], 8: [{ label: "Clase 18 · Tema 8 (problema 1)", url: "https://campusvirtual.educacion.unir.net/pluginfile.php/647035/mod_folder/content/0/Clase%2018%20-%20Tema%208%20-%20Problema%201.pdf" }]},
   videos: { 1: "https://unir.cloud.panopto.eu/Panopto/Pages/Embed.aspx?id=19d29da8-cb87-48ac-b24c-b3a70143e7ed", 2: "https://unir.cloud.panopto.eu/Panopto/Pages/Embed.aspx?id=4472ed95-2255-400b-8ebd-b3a8016308f0", 3: "https://unir.cloud.panopto.eu/Panopto/Pages/Embed.aspx?id=43561d4a-feb2-48dd-87b2-b3a90142e615", 4: "https://unir.cloud.panopto.eu/Panopto/Pages/Embed.aspx?id=03a86816-cb34-4291-b9a2-b3a9015aa220", 5: "https://unir.cloud.panopto.eu/Panopto/Pages/Embed.aspx?id=b2bee01c-4b2f-42ac-8d7f-b3aa011d566f", 6: "https://unir.cloud.panopto.eu/Panopto/Pages/Embed.aspx?id=20e80a23-b7d5-4cf8-a67b-b3ab00acef87", 7: "https://unir.cloud.panopto.eu/Panopto/Pages/Embed.aspx?id=24123a19-569e-4ab6-bc35-b3ab00bc441e", 8: "https://unir.cloud.panopto.eu/Panopto/Pages/Embed.aspx?id=3e1fd945-6b48-4b2f-8480-b3ab00d265a9" }
 };
 const PETS = [
@@ -1426,7 +1427,7 @@ if (Q.has("profe")) document.querySelectorAll("#game #chatlog, #game #tiles, #ga
 const SALA = (Q.get("sala") || "repaso-final").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30) || "repaso-final";
 const IS_PROF = Q.has("profe");
 const PLAYPROF = !IS_PROF && Q.has("jugarprofe");
-const BUILD = "NLB1796838898";
+const BUILD = "NLB1796839118";
 // Si hay una versión nueva publicada, avisar para recargar (evita versiones viejas en caché)
 setInterval(async () => { if (location.protocol !== "https:") return; try { const t = await fetch(location.pathname + "?nocache=" + Date.now(), { cache: "no-store" }).then(r => r.text()); const m = t.match(/NLB(\d{9,})/); if (m && "NLB" + m[1] !== BUILD && !document.querySelector("#upd")) { document.body.insertAdjacentHTML("beforeend", `<div id="upd" style="position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:70;background:#ffd84a;border:3px solid #22202b;padding:8px 12px;font-family:monospace;box-shadow:4px 4px 0 #22202b">✨ Hay una versión nueva del juego <button class="btn sm" onclick="location.reload()">Actualizar</button></div>`); } } catch (e) {} }, 60000);
 const PROF_PIN = "nimo2026";
@@ -2612,6 +2613,8 @@ requestAnimationFrame(loop);
 function guideLinks(w) { const W = WBYID[w], L = [];
   if (CAMPUS.pdfs && CAMPUS.pdfs[w]) L.push(`<a class="btn" href="${CAMPUS.pdfs[w]}" target="_blank" rel="noopener">📄 Tema ${w} (descarga)</a>`);
   if (CAMPUS.videos[w]) L.push(`<a class="btn" href="${CAMPUS.videos[w]}" target="_blank" rel="noopener">🎬 Vídeo del tema ${w}</a>`);
+  L.push(`<a class="btn ghost" href="${CAMPUS.temas}" target="_blank" rel="noopener">📚 Leer el tema ${w} en el campus</a>`);
+  (CAMPUS.clasePdfs && CAMPUS.clasePdfs[w] || []).forEach(x => L.push(`<a class="btn ghost" href="${x.url}" target="_blank" rel="noopener">📄 ${esc(x.label)}</a>`));
   return `<div class="gcard"><h3>${w}. ${esc(W.name)}</h3><p class="mini">${esc(W.tema)}</p><div class="glinks">${L.join("")}</div></div>`; }
 function openGuide() {
   const w = world && world <= 8 ? world : 0;
