@@ -6,6 +6,7 @@ const THEMES = {
   hub:        { g1: "#e9cf9c", g2: "#dfc08a", ob: "wall",   name: "Aula Nimo" },
   forest:     { pth: "#c9a86a", g1: "#8fd16a", g2: "#7fc25c", ob: "tree",   deco: "flower", d1: "#ffffff", d2: "#ffd84a" },
   village:    { pth: "#cfc4b0", g1: "#a6d86f", g2: "#98ca62", ob: "house",  deco: "path" },
+  study:      { crp: "#2f4a72", pth: "#3d5a80", g1: "#d2a774", g2: "#c99d6a", ob: "shelf",  deco: "plant", planks: 1 },
   library:    { crp: "#8e2f3f", g1: "#c8955f", g2: "#bb8853", ob: "shelf",  deco: "rug" },
   lake:       { g1: "#9fdc85", g2: "#90cf77", ob: "water",  deco: "reed" },
   cave:       { pth: "#5a5562", g1: "#77727f", g2: "#6c6775", ob: "rock",   deco: "gem" },
@@ -21,6 +22,7 @@ function R(c, col, x, y, w, h) { c.fillStyle = col; c.fillRect(x, y, w, h); }
 function drawGround(c, th, x, y) {
   const P = x * T, Q = y * T, h = hash(x, y);
   R(c, h < .5 ? th.g1 : th.g2, P, Q, T, T);
+  if (th.planks) { R(c, "rgba(90,50,20,.22)", P, Q + 7, T, 1); R(c, "rgba(90,50,20,.22)", P, Q + 15, T, 1); R(c, "rgba(90,50,20,.18)", P + ((x * 5 + y * 3) % 2 ? 4 : 11), Q, 1, 7); R(c, "rgba(90,50,20,.18)", P + ((x * 5 + y * 3) % 2 ? 12 : 3), Q + 8, 1, 7); R(c, "rgba(255,255,255,.08)", P, Q, T, 1); return; }
   // textura sutil
   c.fillStyle = "rgba(0,0,0,.07)";
   for (let i = 0; i < 3; i++) { const a = hash(x, y, i + 3), b = hash(y, x, i + 9); c.fillRect(P + ((a * 14) | 0), Q + ((b * 14) | 0), 2, 1); }
@@ -30,6 +32,7 @@ function drawDeco(c, th, x, y, t) {
   const P = x * T, Q = y * T, k = th.deco;
   if (k === "flower") { R(c, th.d1, P + 4, Q + 5, 2, 2); R(c, th.d2, P + 10, Q + 10, 2, 2); R(c, "#e35d6a", P + 11, Q + 4, 2, 2); }
   else if (k === "path") { R(c, "#e3cf98", P, Q, T, T); R(c, "#d6c085", P + 3, Q + 4, 3, 2); R(c, "#d6c085", P + 10, Q + 11, 3, 2); }
+  else if (k === "plant") { if (y % 6 === 0) { R(c, OUT, P + 4, Q + 9, 8, 6); R(c, "#c0603a", P + 5, Q + 10, 6, 4); R(c, OUT, P + 3, Q + 1, 10, 9); R(c, "#2f8a45", P + 4, Q + 2, 8, 7); R(c, "#4fb35f", P + 5, Q + 3, 3, 3); } else { R(c, OUT, P + 7, Q + 4, 2, 11); R(c, "#555", P + 7, Q + 5, 1, 9); R(c, OUT, P + 3, Q + 1, 10, 5); R(c, "#ffd84a", P + 4, Q + 2, 8, 3); R(c, "rgba(255,230,120,.25)", P + 1, Q + 6, 14, 9); R(c, OUT, P + 5, Q + 14, 6, 2); } }
   else if (k === "rug") { R(c, "#9b2d3a", P + 1, Q + 1, 14, 14); R(c, "#d9a441", P + 3, Q + 3, 10, 10); R(c, "#9b2d3a", P + 5, Q + 5, 6, 6); }
   else if (k === "reed") { R(c, "#4c8a3a", P + 5, Q + 5, 1, 7); R(c, "#4c8a3a", P + 8, Q + 3, 1, 9); R(c, "#7a4a2a", P + 8, Q + 3, 1, 3); }
   else if (k === "gem") { const g = (Math.sin(t / 300 + x) + 1) / 2; c.fillStyle = `rgba(120,220,255,${.5 + g * .5})`; c.fillRect(P + 6, Q + 6, 3, 3); R(c, "#fff", P + 6, Q + 6, 1, 1); }

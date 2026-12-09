@@ -89,7 +89,7 @@ const HUB = [
   "###############X####"
 ];
 const DOORS = { 10: [15, 14], 1: [3, 1], 2: [8, 1], 3: [12, 1], 4: [16, 1], 5: [0, 5], 6: [0, 9], 7: [19, 5], 8: [19, 9], 9: [9, 13] };
-function doorSpawn(id) { if (id === 10) return [15, 13]; const [x, y] = DOORS[id]; if (y === 1) return [x, 2]; if (x === 0) return [1, y]; if (x === 19) return [18, y]; return [9, 12]; }
+function doorSpawn(id) { if (id === 10) return [15, 12]; const [x, y] = DOORS[id]; if (y === 1) return [x, 2]; if (x === 0) return [1, y]; if (x === 19) return [18, y]; return [9, 12]; }
 
 const mapCache = {};
 function getMap(wid) {
@@ -189,7 +189,7 @@ function layoutWorld(theme, tiles, clear, wid, npcs) {
 function solid(m, x, y) {
   if (x < 0 || y < 0 || x >= MW || y >= MH) return true;
   const t = m.tiles[y * MW + x];
-  if (t === "ob" || t === "wat" || t === "wall" || t === "board" || t === "desk" || t === "plant") return true;
+  if (t === "ob" || t === "wat" || t === "wall" || t === "board" || t === "desk" || t === "plant" || (t === "deco" && m.wid === 10)) return true;
   return m.npcs.some(n => n.x === x && n.y === y);
 }
 
@@ -308,7 +308,7 @@ let pad = null;
 function loop(t) {
   const dt = Math.min(50, t - lastT); lastT = t;
   if (me && !IS_PROF) {
-    if (!player.moving && !modalOpen()) { const h = heldDir(); if (h) { player.path = []; tryMove(h); } else if (player.path.length) { const nxt = player.path.shift(); if (nxt === "talk") interact(); else tryMove(nxt); } }
+    if (!player.moving && !modalOpen()) { let h = heldDir(); if (blockDir) { if (h === blockDir) h = null; else blockDir = null; } if (h) { player.path = []; tryMove(h); } else if (player.path.length) { const nxt = player.path.shift(); if (nxt === "talk") interact(); else tryMove(nxt); } }
     stepAnim(dt);
     updateFoes(dt);
     render(t);
@@ -330,7 +330,7 @@ function interact() {
   if (n.kind === "arena") return openDesafio();
   if (n.kind === "obst") return interactObst(n);
   if (n.kind === "mision") return openMision(world);
-  if (n.kind === "sign2") return dialog(PATIO.intro, "Patio de estudio");
+  if (n.kind === "sign2") return dialog(PATIO.intro, "Biblioteca de estudio");
   if (n.kind === "fountain") { me.lives = maxLives(); save(); updateHud(); sfx.crystal(); return dialog("Bebes de la Fuente del Feedback... ¡Recuperas todas las vidas! ❤️ Vuelve cuando lo necesites.", "Fuente de recuperación"); }
   if (n.kind === "boss") return openBoss();
   if (n.kind === "sign") return openResumen(world);
@@ -385,8 +385,9 @@ document.querySelectorAll("[data-pad]").forEach(b => {
   b.addEventListener("pointerdown", on); b.addEventListener("pointerup", off); b.addEventListener("pointerleave", off); b.addEventListener("pointercancel", off);
 });
 
+let blockDir = null; // al cruzar una puerta, la tecla que sigue pulsada no te devuelve por la otra puerta
 function enterWorld(to) {
-  sfx.door();
+  sfx.door(); blockDir = heldDir();
   const from = world;
   world = to;
   if (to === 0) { const [x, y] = doorSpawn(from || 1); place(x, y, "down"); }
@@ -443,7 +444,7 @@ function openNimo() {
   <p>Habla con quien tenga <b style="color:#e63946">!</b>, resuelve situaciones, analiza ejemplos y abre recursos. Los <b>?</b> son vecinos con dudas rápidas. Cada mundo completo te da un 💎.</p>
   <p>Ganas 🪙 resolviendo retos, escribiendo en el chat, ayudando a otros (te pueden dar 🙌) y el profe también reparte. Gástalas en la tienda 👕 de la esquina.</p>
   <p>⚔️ ¿Quieres más? Entra en la <b>Sala del Desafío</b> (abajo, junto a la tienda): saltas a la respuesta correcta mientras todo se derrumba. Es de ampliación y da monedas extra. En cada mundo hay también una ⭐ <b>misión divergente</b> (+30 🪙).</p>
-  <p>🪑 Elige tu <b>escritorio</b>: ponte delante de uno libre y pulsa ESPACIO. Si no quedan, sal por la puerta <b>P</b> al 🌳 Patio de estudio. Decóralo con cosas de la tienda.</p>
+  <p>🪑 Elige tu <b>escritorio</b>: ponte delante de uno libre y pulsa ESPACIO. Si no quedan, sal por la puerta <b>P</b> a la 📚 Biblioteca de estudio. Decóralo con cosas de la tienda.</p>
   <p>Llevas <b>${c}/9</b> cristales. ${c >= 8 ? "¡Ya casi eres leyenda!" : "¡A por ellos!"}</p>
   <div class="premio ${c >= 9 ? "on" : ""}">🏆 <b>Premio final:</b> ${c >= 9 ? `¡Lo has conseguido! Aquí tienes tu repaso de todos los temas. <a class="btn" href="situaciones-resueltas.pdf" target="_blank" rel="noopener" download>📘 8 situaciones resueltas (PDF)</a>` : `consigue los <b>9 💎</b> (derrota a los 8 guardianes y al de la Torre) y te daré un <b>repaso de todos los temas</b>: 8 situaciones de examen resueltas, una por tema. 🔒`}</div>
   <p class="mini">Controles: flechas/WASD para moverte, ESPACIO para hablar. También puedes hacer clic donde quieras ir.</p>
@@ -884,7 +885,7 @@ function openShop(tab) {
   <p><button class="btn sm" id="shprof">✏️ Cambiar mi nombre, piel o pelo</button></p>
   <p class="ctext">Llegaste con lo puesto. Gana monedas en los mundos, en el chat y ayudando a otros, y desbloquea atuendos. ¡Todos verán tu nuevo look!</p>
   <div class="shop">${SKINS.map(s => { const o = owned.has(s.id), eq = me.skin === s.id; return `<div class="sk ${eq ? "eq" : ""}"><canvas width="96" height="96" data-sk="${s.id}"></canvas><b>${esc(s.name)}</b><small>${esc(s.desc)}</small>${SKIN_ABIL[s.id] ? `<small class="perk" title="${esc(SKIN_ABIL[s.id].map(a => ABIL.find(b => b.id === a).desc).join(" "))}">Poder: ${esc(skinPerk(s.id))}</small>` : ""}${eq ? `<button class="btn sm" disabled>Puesto ✔</button>` : o ? `<button class="btn sm" data-eq="${s.id}">Ponérmelo</button>` : `<button class="btn sm buy" data-buy="${s.id}" ${me.coins < s.price ? "disabled" : ""}>🪙 ${s.price}</button>`}</div>`; }).join("")}</div>
-  <h3 class="shh" id="shdesk">🖥️ Mi escritorio ${myDeskKey() ? "" : "<small>(primero elige uno libre en el aula o en el 🌳 Patio, puerta P)</small>"}</h3>
+  <h3 class="shh" id="shdesk">🖥️ Mi escritorio ${myDeskKey() ? "" : "<small>(primero elige uno libre en el aula o en la 📚 Biblioteca, puerta P)</small>"}</h3>
   <div class="shop">${DESK_ITEMS.map(t => { const o = (me.deskItems || []).includes(t.id); return `<div class="sk"><div class="tic">${t.ic}</div><b>${esc(t.name)}</b>${o ? `<button class="btn sm" disabled>En tu mesa ✔</button>` : `<button class="btn sm buy" data-db="${t.id}" ${me.coins < t.price ? "disabled" : ""}>🪙 ${t.price}</button>`}</div>`; }).join("")}</div>
   <h3 class="shh">🛠️ Herramientas (rompen obstáculos y abren cofres)</h3>
   <div class="shop">${TOOLS.map(t => { const o = (me.tools || []).includes(t.id); return `<div class="sk"><div class="tic">${t.ic}</div><b>${esc(t.name)}</b><small>${esc(t.desc)}</small>${o ? `<button class="btn sm" disabled>Tuya ✔</button>` : `<button class="btn sm buy" data-tb="${t.id}" ${me.coins < t.price ? "disabled" : ""}>🪙 ${t.price}</button>`}</div>`; }).join("")}</div>
@@ -1255,7 +1256,7 @@ $("#pplay") && ($("#pplay").onclick = () => window.open(location.pathname + "?sa
 $("#pcopy") && ($("#pcopy").onclick = () => { $("#plink").select(); navigator.clipboard && navigator.clipboard.writeText($("#plink").value); toast("Enlace copiado"); });
 
 // ---------- Patio exterior, escritorios propios y misiones divergentes ----------
-const PATIO = { id: 10, name: "Patio de estudio", tema: "Zona exterior · Escritorios", theme: "forest", challenges: [], intro: "¡Bienvenid@ al Patio de estudio! Aquí hay más escritorios. Ponte delante de uno libre y pulsa ESPACIO (o A) para quedártelo. Luego decóralo con cosas de la 👕 Tienda." };
+const PATIO = { id: 10, name: "Biblioteca de estudio", tema: "Sala de estudio · Escritorios", theme: "study", challenges: [], intro: "¡Bienvenid@ a la Biblioteca de estudio! Silencio, libros y más escritorios. Ponte delante de uno libre y pulsa ESPACIO (o A) para quedártelo. Luego decóralo con cosas de la 👕 Tienda." };
 WBYID[10] = PATIO;
 const DESK_ITEMS = [
   { id: "pc", ic: "💻", name: "Ordenador", price: 120 }, { id: "teclado", ic: "⌨️", name: "Teclado gamer", price: 80 },
@@ -1276,13 +1277,15 @@ function buildPatio() {
     let t = "g";
     if (x === 0 || y === 0 || x === MW - 1 || y === MH - 1) t = "ob";
     else if (deskY.includes(y) && deskX.includes(x)) t = "desk";
-    else if (x === 10 || y === 13) t = "pth";
-    else if (hash(x, y, 77) > .9) t = "deco";
+    else if (y === 1 && x !== 10) t = "ob"; // estanterías al fondo
+    else if (x === 10) t = "crp";
+    else if (y === 13) t = "pth";
+    else if ((x === 1 || x === MW - 2) && y % 3 === 0) t = "deco"; // plantas y lámparas en los laterales
     tiles.push(t);
   }
   tiles[14 * MW + 10] = "exit";
   npcs.push({ x: 11, y: 13, kind: "sign2" });
-  return { theme: THEMES.forest, tiles, npcs, portals, wid: 10 };
+  return { theme: THEMES.study, tiles, npcs, portals, wid: 10 };
 }
 function drawDeskTile(c, x, y, key) {
   const P = x * T, Q = y * T, O = "#1b1730";
@@ -1656,7 +1659,7 @@ function dzStart() {
   }
   next(); requestAnimationFrame(frame);
 }
-if (Q.has("debug")) window.__nl = { openDesk, duelMsg, deskInfo, openMision, desks: () => desks, getMap, checkTrap, interactObst, openDesafio, dzStart, openChallenge, openBoss, bossFight, openShop, openMap, enterWorld: w => { world = w; }, others: () => others, me: () => me, setMe: o => Object.assign(me, o), openQuick, talkSkip };
+if (Q.has("debug")) window.__nl = { realEnter: enterWorld, place, tryMove, player: () => player, openDesk, duelMsg, deskInfo, openMision, desks: () => desks, getMap, checkTrap, interactObst, openDesafio, dzStart, openChallenge, openBoss, bossFight, openShop, openMap, enterWorld: w => { world = w; }, others: () => others, me: () => me, setMe: o => Object.assign(me, o), openQuick, talkSkip };
 // ---------- Arranque ----------
 document.querySelectorAll(".sala").forEach(e => e.textContent = SALA);
 if (IS_PROF) { $("#login").classList.add("hide"); showProf(); } else showLogin();
