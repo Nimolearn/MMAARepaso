@@ -235,7 +235,7 @@ body.prof #rotate{display:none!important}
         <div class="lcol prev"><canvas id="lprev" width="120" height="120"></canvas><small>Empiezas como <b>Aprendiz</b>.<br>Gana 🪙 y desbloquea 10 atuendos.</small></div>
       </div>
       <button class="btn big" id="lcont">¡Entrar al aula! ▶</button>
-      <div class="mini">Sala: <b class="sala"></b> · Tu progreso se guarda solo en este navegador. <a href="#" id="limport">¿Tienes código de partida?</a></div>
+      <div class="mini">Sala: <b class="sala"></b> · Tu progreso se guarda solo en este navegador. <a href="#" id="limport">📥 ¿Tienes código de partida?</a></div>
     </form>
   </div>
   <div class="press">PRESS START · 8 mundos · 1 torre · 41 retos</div>
@@ -1427,7 +1427,7 @@ if (Q.has("profe")) document.querySelectorAll("#game #chatlog, #game #tiles, #ga
 const SALA = (Q.get("sala") || "repaso-final").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30) || "repaso-final";
 const IS_PROF = Q.has("profe");
 const PLAYPROF = !IS_PROF && Q.has("jugarprofe");
-const BUILD = "NLB1796839118";
+const BUILD = "NLB1796840199";
 // Si hay una versión nueva publicada, avisar para recargar (evita versiones viejas en caché)
 setInterval(async () => { if (location.protocol !== "https:") return; try { const t = await fetch(location.pathname + "?nocache=" + Date.now(), { cache: "no-store" }).then(r => r.text()); const m = t.match(/NLB(\d{9,})/); if (m && "NLB" + m[1] !== BUILD && !document.querySelector("#upd")) { document.body.insertAdjacentHTML("beforeend", `<div id="upd" style="position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:70;background:#ffd84a;border:3px solid #22202b;padding:8px 12px;font-family:monospace;box-shadow:4px 4px 0 #22202b">✨ Hay una versión nueva del juego <button class="btn sm" onclick="location.reload()">Actualizar</button></div>`); } } catch (e) {} }, 60000);
 const PROF_PIN = "nimo2026";
@@ -2254,6 +2254,7 @@ function bindPet(ch) {
 function openShop() {
   const owned = new Set(me.owned);
   openModal(`<div class="chead"><span class="tag">Tienda de atuendos</span><h2>👕 La Sastrería de Nimo</h2><div class="who">Tienes 🪙 ${me.coins}</div></div>
+  <p><button class="btn sm" id="shprof">✏️ Cambiar mi nombre, piel o pelo</button></p>
   <p class="ctext">Llegaste con lo puesto. Gana monedas en los mundos, en el chat y ayudando a otros, y desbloquea atuendos. ¡Todos verán tu nuevo look!</p>
   <div class="shop">${SKINS.map(s => { const o = owned.has(s.id), eq = me.skin === s.id; return `<div class="sk ${eq ? "eq" : ""}"><canvas width="96" height="96" data-sk="${s.id}"></canvas><b>${esc(s.name)}</b><small>${esc(s.desc)}</small>${eq ? `<button class="btn sm" disabled>Puesto ✔</button>` : o ? `<button class="btn sm" data-eq="${s.id}">Ponérmelo</button>` : `<button class="btn sm buy" data-buy="${s.id}" ${me.coins < s.price ? "disabled" : ""}>🪙 ${s.price}</button>`}</div>`; }).join("")}</div>
   <h3 class="shh">🐾 Mascotas (te acompañan y te ayudan)</h3>
@@ -2269,7 +2270,7 @@ function openShop() {
   mbody.querySelectorAll("[data-tone]").forEach(b => b.onclick = () => { me.tone = +b.dataset.tone; save(); sendPresence(true); openShop(); });
   mbody.querySelectorAll("[data-hair]").forEach(b => b.onclick = () => { me.hair = +b.dataset.hair; save(); sendPresence(true); openShop(); });
 }
-$("#bShop").onclick = () => openShop();
+$("#bShop").onclick = () => { openShop(); const b = $("#shprof"); if (b) b.onclick = openProfile; };
 $("#bHelp").onclick = () => openNimo();
 function setMuted(m) { muted = m; localStorage.setItem("nimolearn_mute", m ? "1" : "0"); if (MUSIC.on === muted) MUSIC.toggle(); if (muted) MUSIC.stop(); document.querySelectorAll(".bmute").forEach(b => b.textContent = muted ? "🔇 Música: NO" : "🎵 Música: SÍ"); if (!muted && !$("#game").classList.contains("hide")) playMusic(); }
 document.querySelectorAll(".bmute").forEach(b => b.onclick = () => setMuted(!muted));
@@ -2490,10 +2491,16 @@ function showLogin() {
   $("#lgroup").innerHTML = GROUPS.map(g => `<option value="${esc(g)}">Grupo ${esc(g)}</option>`).join("") + `<option value="otro">Otro</option>`;
   const st = { tone: prev ? prev.tone : 0, hair: prev ? prev.hair : 0 };
   if (PLAYPROF || localStorage.getItem("nimolearn_key") === "ok") $("#lkey").closest(".lcol").querySelectorAll("#lkey").forEach(e => { e.previousElementSibling.style.display = "none"; e.style.display = "none"; });
-  if (prev) { $("#lname").value = prev.name; $("#lgroup").value = prev.group; $("#lcont").textContent = "¡Continuar aventura! ▶"; }
+  let fresh = false;
+  if (prev) { $("#lname").value = prev.name; $("#lgroup").value = prev.group; $("#lcont").textContent = `▶ Continuar como ${prev.name}`;
+    let nb = $("#lnew"); if (!nb) { nb = document.createElement("button"); nb.type = "button"; nb.id = "lnew"; nb.className = "btn ghost"; $("#lcont").after(nb); }
+    nb.textContent = "🆕 Nueva partida"; nb.style.marginLeft = "8px";
+    nb.onclick = () => { if (!fresh) { fresh = true; $("#lname").value = ""; $("#lname").focus(); st.tone = 0; st.hair = 0; $("#lcont").textContent = "¡Empezar de cero! ▶"; nb.textContent = "↩️ No, mejor continuar"; toast("🆕 Empiezas de cero: tu partida anterior (monedas, retos y atuendos) se borra al entrar.", 5000); }
+      else { fresh = false; $("#lname").value = prev.name; st.tone = prev.tone; st.hair = prev.hair; $("#lcont").textContent = `▶ Continuar como ${prev.name}`; nb.textContent = "🆕 Nueva partida"; } drawPrev(); };
+  }
   const pv = $("#lprev"), pk = pv.getContext("2d"); pk.imageSmoothingEnabled = false;
   let f = 0;
-  const drawPrev = () => { pk.setTransform(1, 0, 0, 1, 0, 0); pk.clearRect(0, 0, 120, 120); pk.setTransform(6, 0, 0, 6, 0, 0); drawChar(pk, 2, 3, ["down", "left", "up", "right"][Math.floor(f / 8) % 4], f % 2, lookOf({ tone: st.tone, hair: st.hair, skin: prev ? prev.skin : "aprendiz" })); };
+  const drawPrev = () => { pk.setTransform(1, 0, 0, 1, 0, 0); pk.clearRect(0, 0, 120, 120); pk.setTransform(6, 0, 0, 6, 0, 0); drawChar(pk, 2, 3, ["down", "left", "up", "right"][Math.floor(f / 8) % 4], f % 2, lookOf({ tone: st.tone, hair: st.hair, skin: prev && !fresh ? prev.skin : "aprendiz" })); };
   const iv = setInterval(() => { f++; drawPrev(); }, 220); drawPrev();
   $("#ltone").innerHTML = TONES.map((c, i) => `<button type="button" class="sw ${i === st.tone ? "on" : ""}" style="background:${c}" data-i="${i}"></button>`).join("");
   $("#lhair").innerHTML = HAIRS.map((c, i) => `<button type="button" class="sw ${i === st.hair ? "on" : ""}" style="background:${c}" data-i="${i}"></button>`).join("");
@@ -2506,7 +2513,7 @@ function showLogin() {
     const name = $("#lname").value.trim().replace(/\s+/g, " ").slice(0, 24); if (name.length < 2) { $("#lname").focus(); return; }
     if (!PLAYPROF && localStorage.getItem("nimolearn_key") !== "ok") { if ($("#lkey").value.trim() !== ACCESS_KEY) { toast("🔒 Clave de acceso incorrecta"); sfx.bad(); $("#lkey").focus(); return; } localStorage.setItem("nimolearn_key", "ok"); }
     clearInterval(iv);
-    me = Object.assign({ id: myId, coins: 0, done: {}, owned: ["aprendiz"], skin: "aprendiz", world: 0, texts: {}, lives: 3, boss: {} }, prev || {}, { name, group: $("#lgroup").value, tone: st.tone, hair: st.hair });
+    me = Object.assign({ id: myId, coins: 0, done: {}, owned: ["aprendiz"], skin: "aprendiz", world: 0, texts: {}, lives: 3, boss: {} }, fresh ? {} : prev || {}, { name, group: $("#lgroup").value, tone: st.tone, hair: st.hair });
     if (imported) Object.assign(me, imported, { name, group: $("#lgroup").value });
     if (me.lives == null) me.lives = 3; me.boss = me.boss || {};
     if (PLAYPROF) { me.allOpen = true; me.owned = SKINS.map(k => k.id); if (!prev) { me.skin = "leyenda"; me.coins = 999; } me.lives = 4; }
@@ -2609,6 +2616,31 @@ if (Q.has("debug")) window.__nl = { openChallenge, openBoss, bossFight, openShop
 document.querySelectorAll(".sala").forEach(e => e.textContent = SALA);
 if (IS_PROF) { $("#login").classList.add("hide"); showProf(); } else showLogin();
 requestAnimationFrame(loop);
+// ---------- Mi personaje (editar dentro del juego) ----------
+function openProfile() {
+  const st = { tone: me.tone || 0, hair: me.hair || 0 }; let f = 0, iv = null;
+  const code = btoa(unescape(encodeURIComponent(JSON.stringify(me))));
+  openModal(`<div class="chead"><span class="tag">Mi personaje</span><h2>✏️ Cambiar mi personaje</h2></div>
+  <div class="lgrid"><div class="lcol"><label class="lab">Nombre</label><input id="pfname" maxlength="24" value="${esc(me.name)}">
+  <label class="lab">Grupo</label><select id="pfgroup">${GROUPS.map(g => `<option value="${esc(g)}" ${g === me.group ? "selected" : ""}>Grupo ${esc(g)}</option>`).join("")}<option value="otro" ${me.group === "otro" ? "selected" : ""}>Otro</option></select>
+  <label class="lab">Piel</label><div id="pftone" class="sws">${TONES.map((c, i) => `<button type="button" class="sw ${i === st.tone ? "on" : ""}" style="background:${c}" data-i="${i}"></button>`).join("")}</div>
+  <label class="lab">Pelo</label><div id="pfhair" class="sws">${HAIRS.map((c, i) => `<button type="button" class="sw ${i === st.hair ? "on" : ""}" style="background:${c}" data-i="${i}"></button>`).join("")}</div></div>
+  <div class="lcol prev"><canvas id="pfprev" width="120" height="120"></canvas><small>El atuendo se cambia en la 👕 Tienda.</small></div></div>
+  <div class="pb2"><button class="btn" id="pfsave">💾 Guardar cambios</button></div>
+  <hr><h3>📲 Seguir en otro ordenador</h3><p class="mini">Tu partida se guarda sola en este navegador. Para seguir en otro sitio, copia este código y, al entrar allí, pulsa «¿Tienes código de partida?».</p>
+  <div class="pf"><input id="pfcode" readonly value="${code}"><button class="btn sm" id="pfcopy">📋 Copiar código</button></div>
+  <hr><h3>🆕 Nueva partida</h3><p class="mini">Empieza de cero: se borran tus monedas, retos, mascotas y atuendos.</p><button class="btn sm ghost" id="pfnew">🆕 Empezar una partida nueva</button>`, "wide");
+  const pk = $("#pfprev").getContext("2d"); pk.imageSmoothingEnabled = false;
+  const draw = () => { if (!document.body.contains($("#pfprev"))) { clearInterval(iv); return; } pk.setTransform(1, 0, 0, 1, 0, 0); pk.clearRect(0, 0, 120, 120); pk.setTransform(6, 0, 0, 6, 0, 0); drawChar(pk, 2, 3, ["down", "left", "up", "right"][Math.floor(f / 8) % 4], f % 2, lookOf({ tone: st.tone, hair: st.hair, skin: me.skin })); };
+  iv = setInterval(() => { f++; draw(); }, 220); draw();
+  const pick = (box, k) => $(box).onclick = e => { const b = e.target.closest("[data-i]"); if (!b) return; st[k] = +b.dataset.i; $(box).querySelectorAll(".sw").forEach(x => x.classList.toggle("on", x === b)); draw(); };
+  pick("#pftone", "tone"); pick("#pfhair", "hair");
+  $("#pfsave").onclick = () => { const n = $("#pfname").value.trim().replace(/\s+/g, " ").slice(0, 24); if (n.length < 2) { toast("Escribe tu nombre"); return; } me.name = n; me.group = $("#pfgroup").value; me.tone = st.tone; me.hair = st.hair; save(); updateHud(); sendPresence(true); renderPlayers(); clearInterval(iv); closeModal(); toast("✔ Personaje actualizado"); };
+  $("#pfcopy").onclick = () => { const i = $("#pfcode"); i.select(); try { navigator.clipboard.writeText(i.value); } catch (e) { document.execCommand("copy"); } toast("📋 Código copiado. Guárdalo en un sitio seguro."); };
+  let sure = false;
+  $("#pfnew").onclick = () => { if (!sure) { sure = true; $("#pfnew").textContent = "⚠️ ¿Seguro? Pulsa otra vez para borrar y empezar"; return; } localStorage.removeItem(LS); location.reload(); };
+}
+$("#hudName") && ($("#hudName").style.cursor = "pointer", $("#hudName").title = "Cambiar mi personaje", $("#hudName").onclick = () => me && openProfile());
 // ---------- Guía del tema (enlaces al campus) ----------
 function guideLinks(w) { const W = WBYID[w], L = [];
   if (CAMPUS.pdfs && CAMPUS.pdfs[w]) L.push(`<a class="btn" href="${CAMPUS.pdfs[w]}" target="_blank" rel="noopener">📄 Tema ${w} (descarga)</a>`);
