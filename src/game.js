@@ -64,7 +64,7 @@ function has(a) { return !!(me && (skinHas(a) || me.boss && me.boss[ABIL.find(x 
 function skinPerk(id) { return (SKIN_ABIL[id] || []).map(a => { const x = ABIL.find(b => b.id === a); return x.ic + " " + x.name; }).join(" + "); }
 function maxLives() { return has("heart") ? 4 : 3; }
 function inWorld(p, wid) { const w = WBYID[wid]; return w ? w.challenges.filter(c => p.done && p.done[c.id]).length : 0; }
-function unlocked(wid, p = me) { if (!wid || wid === 1 || p.allOpen) return true; if (wid === 9) return crystals(p).length >= 4 || Object.keys(p.done || {}).length >= 30; return inWorld(p, wid - 1) >= 3 || (p.boss && p.boss[wid - 1]); }
+function unlocked(wid, p = me) { if (!wid || wid === 1 || wid === 10 || p.allOpen) return true; if (wid === 9) return crystals(p).length >= 4 || Object.keys(p.done || {}).length >= 30; return inWorld(p, wid - 1) >= 3 || (p.boss && p.boss[wid - 1]); }
 function doneCount(p) { return Object.keys(p.done || {}).length; }
 function totalChallenges() { return ALL.reduce((a, w) => a + w.challenges.length, 0); }
 
@@ -84,16 +84,16 @@ const HUB = [
   "#..F.........A...T.#",
   "#..................#",
   "#........99........#",
-  "####################"
+  "###############X####"
 ];
-const DOORS = { 1: [3, 1], 2: [8, 1], 3: [12, 1], 4: [16, 1], 5: [0, 5], 6: [0, 9], 7: [19, 5], 8: [19, 9], 9: [9, 13] };
-function doorSpawn(id) { const [x, y] = DOORS[id]; if (y === 1) return [x, 2]; if (x === 0) return [1, y]; if (x === 19) return [18, y]; return [9, 12]; }
+const DOORS = { 10: [15, 14], 1: [3, 1], 2: [8, 1], 3: [12, 1], 4: [16, 1], 5: [0, 5], 6: [0, 9], 7: [19, 5], 8: [19, 9], 9: [9, 13] };
+function doorSpawn(id) { if (id === 10) return [15, 13]; const [x, y] = DOORS[id]; if (y === 1) return [x, 2]; if (x === 0) return [1, y]; if (x === 19) return [18, y]; return [9, 12]; }
 
 const mapCache = {};
 function getMap(wid) {
   if (mapCache[wid]) return mapCache[wid];
   let m;
-  if (wid === 0) m = buildHub(); else { m = buildWorld(WBYID[wid]); addExtras(m, WBYID[wid]); }
+  if (wid === 0) m = buildHub(); else if (wid === 10) m = buildPatio(); else { m = buildWorld(WBYID[wid]); addExtras(m, WBYID[wid]); if (MISIONES[wid]) addMision(m); }
   return (mapCache[wid] = m);
 }
 function buildHub() {
@@ -103,6 +103,7 @@ function buildHub() {
     if (ch === "#" || ch === "W" || ch === "B") t = ch === "B" ? "board" : "wall";
     else if (ch === "D") t = "desk"; else if (ch === "p") t = "plant";
     else if (/[1-9]/.test(ch)) { t = "door"; portals.push({ x, y, to: +ch }); }
+    else if (ch === "X") { t = "door"; portals.push({ x, y, to: 10 }); }
     else if (ch === "N") npcs.push({ x, y, kind: "nimo" });
     else if (ch === "T") npcs.push({ x, y, kind: "shop" });
     else if (ch === "F") npcs.push({ x, y, kind: "fountain" });
@@ -200,7 +201,8 @@ function drawMap(c, m, t) {
   const th = m.theme;
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
     const tt = m.tiles[y * MW + x];
-    if (m.wid === 0) { drawHubTile(c, tt, x, y, t); continue; }
+    if (m.wid === 0) { drawHubTile(c, tt, x, y, t); if (tt === "desk") drawDeskTile(c, x, y, deskKey(0, x, y)); continue; }
+    if (tt === "desk") { drawGround(c, th, x, y); drawDeskTile(c, x, y, deskKey(m.wid, x, y)); continue; }
     drawGround(c, th, x, y);
     if (tt === "pth") { R(c, th.pth || "#d8c08a", x * T, y * T, T, T); R(c, "rgba(0,0,0,.08)", x * T + (x * 7 % 11), y * T + (y * 5 % 13), 2, 2); }
     if (tt === "crp") { R(c, th.crp || "#b23a48", x * T, y * T, T, T); R(c, "#ffd84a", x * T, y * T, 1, T); R(c, "#ffd84a", x * T + 15, y * T, 1, T); }
@@ -227,12 +229,14 @@ function drawHubTile(c, tt, x, y, t) {
     R(c, "#ffd84a", P + 5, Q - 0, 6, 2);
     if (me && crystals(me).includes(id)) { R(c, "#7df9ff", P + 6, Q + 6, 4, 4); R(c, "#fff", P + 6, Q + 6, 1, 1); }
     else if (me && !unlocked(id)) { R(c, OUT, P + 5, Q + 6, 6, 6); R(c, "#ffd84a", P + 6, Q + 8, 4, 3); R(c, "#ffd84a", P + 6, Q + 5, 1, 3); R(c, "#ffd84a", P + 9, Q + 5, 1, 3); }
-    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.font = "bold 18px 'Press Start 2P', monospace"; c.fillStyle = "#fff"; c.strokeStyle = OUT; c.lineWidth = 4; const lx = (P + 4) * S, ly = (Q + 13) * S; const lab = id === 9 ? "T" : String(id); c.strokeText(lab, lx, ly); c.fillText(lab, lx, ly); c.restore();
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.font = "bold 18px 'Press Start 2P', monospace"; c.fillStyle = "#fff"; c.strokeStyle = OUT; c.lineWidth = 4; const lx = (P + 4) * S, ly = (Q + 13) * S; const lab = id === 9 ? "T" : id === 10 ? "P" : String(id); c.strokeText(lab, lx, ly); c.fillText(lab, lx, ly); c.restore();
   }
 }
 function drawNPC(c, n, t) {
   const X = n.x * T, Y = n.y * T;
   if (n.kind === "obst") return drawObst(c, n, t);
+  if (n.kind === "mision") return drawMisionNpc(c, n, t);
+  if (n.kind === "sign2") { R(c, "#1b1730", X + 2, Y + 2, 12, 9); R(c, "#c98b3a", X + 3, Y + 3, 10, 7); R(c, "#1b1730", X + 7, Y + 11, 2, 5); R(c, "#fff", X + 5, Y + 5, 6, 1); R(c, "#fff", X + 5, Y + 7, 4, 1); return; }
   if (n.kind === "nimo") { drawFox(c, X, Y, t); return bubble(c, X, Y, "?", t); }
   if (n.kind === "shop") { R(c, OUT, X - 2, Y + 4, 20, 12); R(c, "#d63a3a", X - 1, Y + 5, 18, 3); R(c, "#ffffff", X + 2, Y + 5, 3, 3); R(c, "#ffffff", X + 9, Y + 5, 3, 3); R(c, "#c98b3a", X - 1, Y + 8, 18, 7); drawChar(c, X, Y - 6, "down", 0, { tone: TONES[1], hair: HAIRS[4], shirt: "#ffd84a", pants: "#3a3a5a", hat: "wizard", hatc: "#e86ab0" }); return bubble(c, X, Y - 4, "$", t); }
   if (n.kind === "arena") { const f = Math.floor(t / 200) % 2; R(c, OUT, X - 1, Y - 6, 18, 22); R(c, "#7a6f9b", X, Y - 5, 16, 20); R(c, "#9d93c2", X, Y - 5, 16, 3); R(c, "#1e1640", X + 4, Y + 1, 8, 14); R(c, "#4a3b78", X + 5, Y + 2, 6, 13); R(c, "#ffd84a", X + 7, Y + 4 + f, 2, 2); R(c, OUT, X + 3, Y - 12, 10, 7); R(c, "#e63946", X + 4, Y - 11, 8, 5); R(c, "#fff", X + 5, Y - 10, 1, 3); R(c, "#fff", X + 10, Y - 10, 1, 3); R(c, "#fff", X + 6, Y - 9, 4, 1); nameTag(c, X, Y - 10, "⚔️ Desafío", "#ffd84a"); return; }
@@ -314,6 +318,7 @@ function interact() {
   if (modalOpen()) return;
   const [fx, fy] = facing(), m = getMap(world);
   let n = m.npcs.find(n => n.x === fx && n.y === fy);
+  if (!n && m.tiles[fy * MW + fx] === "desk") { sfx.talk(); return openDesk(m.wid, fx, fy); }
   if (!n) n = m.npcs.find(n => Math.abs(n.x - player.x) + Math.abs(n.y - player.y) === 1);
   if (!n) return;
   sfx.talk();
@@ -321,6 +326,8 @@ function interact() {
   if (n.kind === "shop") return openShop();
   if (n.kind === "arena") return openDesafio();
   if (n.kind === "obst") return interactObst(n);
+  if (n.kind === "mision") return openMision(world);
+  if (n.kind === "sign2") return dialog(PATIO.intro, "Patio de estudio");
   if (n.kind === "fountain") { me.lives = maxLives(); save(); updateHud(); sfx.crystal(); return dialog("Bebes de la Fuente del Feedback... ¡Recuperas todas las vidas! ❤️ Vuelve cuando lo necesites.", "Fuente de recuperación"); }
   if (n.kind === "boss") return openBoss();
   if (n.kind === "sign") return openResumen(world);
@@ -432,7 +439,8 @@ function openNimo() {
   <p><a class="btn" href="supuesto-resuelto.pdf" target="_blank" rel="noopener" download>📄 Descargar el supuesto práctico resuelto (PDF)</a></p>
   <p>Habla con quien tenga <b style="color:#e63946">!</b>, resuelve situaciones, analiza ejemplos y abre recursos. Los <b>?</b> son vecinos con dudas rápidas. Cada mundo completo te da un 💎.</p>
   <p>Ganas 🪙 resolviendo retos, escribiendo en el chat, ayudando a otros (te pueden dar 🙌) y el profe también reparte. Gástalas en la tienda 👕 de la esquina.</p>
-  <p>⚔️ ¿Quieres más? Entra en la <b>Sala del Desafío</b> (abajo, junto a la tienda): saltas a la respuesta correcta mientras todo se derrumba. Es de ampliación y da monedas extra.</p>
+  <p>⚔️ ¿Quieres más? Entra en la <b>Sala del Desafío</b> (abajo, junto a la tienda): saltas a la respuesta correcta mientras todo se derrumba. Es de ampliación y da monedas extra. En cada mundo hay también una ⭐ <b>misión divergente</b> (+30 🪙).</p>
+  <p>🪑 Elige tu <b>escritorio</b>: ponte delante de uno libre y pulsa ESPACIO. Si no quedan, sal por la puerta <b>P</b> al 🌳 Patio de estudio. Decóralo con cosas de la tienda.</p>
   <p>Llevas <b>${c}/9</b> cristales. ${c >= 8 ? "¡Ya casi eres leyenda!" : "¡A por ellos!"}</p>
   <div class="premio ${c >= 9 ? "on" : ""}">🏆 <b>Premio final:</b> ${c >= 9 ? `¡Lo has conseguido! Aquí tienes tu repaso de todos los temas. <a class="btn" href="situaciones-resueltas.pdf" target="_blank" rel="noopener" download>📘 8 situaciones resueltas (PDF)</a>` : `consigue los <b>9 💎</b> (derrota a los 8 guardianes y al de la Torre) y te daré un <b>repaso de todos los temas</b>: 8 situaciones de examen resueltas, una por tema. 🔒`}</div>
   <p class="mini">Controles: flechas/WASD para moverte, ESPACIO para hablar. También puedes hacer clic donde quieras ir.</p>
@@ -867,12 +875,14 @@ function bindPet(ch) {
 }
 
 // ---------- Tienda ----------
-function openShop() {
+function openShop(tab) {
   const owned = new Set(me.owned);
   openModal(`<div class="chead"><span class="tag">Tienda de atuendos</span><h2>👕 La Sastrería de Nimo</h2><div class="who">Tienes 🪙 ${me.coins}</div></div>
   <p><button class="btn sm" id="shprof">✏️ Cambiar mi nombre, piel o pelo</button></p>
   <p class="ctext">Llegaste con lo puesto. Gana monedas en los mundos, en el chat y ayudando a otros, y desbloquea atuendos. ¡Todos verán tu nuevo look!</p>
   <div class="shop">${SKINS.map(s => { const o = owned.has(s.id), eq = me.skin === s.id; return `<div class="sk ${eq ? "eq" : ""}"><canvas width="96" height="96" data-sk="${s.id}"></canvas><b>${esc(s.name)}</b><small>${esc(s.desc)}</small>${SKIN_ABIL[s.id] ? `<small class="perk" title="${esc(SKIN_ABIL[s.id].map(a => ABIL.find(b => b.id === a).desc).join(" "))}">Poder: ${esc(skinPerk(s.id))}</small>` : ""}${eq ? `<button class="btn sm" disabled>Puesto ✔</button>` : o ? `<button class="btn sm" data-eq="${s.id}">Ponérmelo</button>` : `<button class="btn sm buy" data-buy="${s.id}" ${me.coins < s.price ? "disabled" : ""}>🪙 ${s.price}</button>`}</div>`; }).join("")}</div>
+  <h3 class="shh" id="shdesk">🖥️ Mi escritorio ${myDeskKey() ? "" : "<small>(primero elige uno libre en el aula o en el 🌳 Patio, puerta P)</small>"}</h3>
+  <div class="shop">${DESK_ITEMS.map(t => { const o = (me.deskItems || []).includes(t.id); return `<div class="sk"><div class="tic">${t.ic}</div><b>${esc(t.name)}</b>${o ? `<button class="btn sm" disabled>En tu mesa ✔</button>` : `<button class="btn sm buy" data-db="${t.id}" ${me.coins < t.price ? "disabled" : ""}>🪙 ${t.price}</button>`}</div>`; }).join("")}</div>
   <h3 class="shh">🛠️ Herramientas (rompen obstáculos y abren cofres)</h3>
   <div class="shop">${TOOLS.map(t => { const o = (me.tools || []).includes(t.id); return `<div class="sk"><div class="tic">${t.ic}</div><b>${esc(t.name)}</b><small>${esc(t.desc)}</small>${o ? `<button class="btn sm" disabled>Tuya ✔</button>` : `<button class="btn sm buy" data-tb="${t.id}" ${me.coins < t.price ? "disabled" : ""}>🪙 ${t.price}</button>`}</div>`; }).join("")}</div>
   <h3 class="shh">🐾 Mascotas (te acompañan y te ayudan)</h3>
@@ -880,6 +890,8 @@ function openShop() {
   <div class="custom"><b>Personaliza:</b> Piel ${TONES.map((c, i) => `<button class="sw ${me.tone === i ? "on" : ""}" style="background:${c}" data-tone="${i}"></button>`).join("")} Pelo ${HAIRS.map((c, i) => `<button class="sw ${me.hair === i ? "on" : ""}" style="background:${c}" data-hair="${i}"></button>`).join("")}</div>`, "wide");
   mbody.querySelectorAll("[data-sk]").forEach(c => { const k = c.getContext("2d"); k.imageSmoothingEnabled = false; k.scale(5, 5); drawChar(k, 1.5, 2, "down", 0, lookOf({ ...me, skin: c.dataset.sk })); });
   mbody.querySelectorAll("[data-pt]").forEach(c => { const k = c.getContext("2d"); k.imageSmoothingEnabled = false; k.fillStyle = "#9fdc85"; k.fillRect(0, 0, 96, 96); k.scale(6, 6); drawPet(k, 3, 2, c.dataset.pt, 0); });
+  mbody.querySelectorAll("[data-db]").forEach(b => b.onclick = () => { const t = DESK_ITEMS.find(x => x.id === b.dataset.db); if (me.coins < t.price) return; me.coins -= t.price; me.deskItems = (me.deskItems || []).concat(t.id); save(); deskSync(); sfx.crystal(); toast(`${t.ic} ¡${esc(t.name)} para tu escritorio!`); openShop("desk"); });
+  if (tab === "desk") setTimeout(() => { const h = $("#shdesk"); if (h) h.scrollIntoView(); }, 30);
   mbody.querySelectorAll("[data-tb]").forEach(b => b.onclick = () => { const t = TOOLS.find(x => x.id === b.dataset.tb); if (me.coins < t.price) return; me.coins -= t.price; me.tools = (me.tools || []).concat(t.id); save(); sfx.crystal(); toast(`${t.ic} ¡Ya tienes ${esc(t.name)}! Busca obstáculos en los mundos.`); openShop(); });
   mbody.querySelectorAll("[data-pb]").forEach(b => b.onclick = () => { const p = PETS.find(x => x.id === b.dataset.pb); if (me.coins < p.price) return; me.coins -= p.price; me.pets = (me.pets || []).concat(p.id); me.pet = p.id; save(); sfx.crystal(); toast(`🐾 ¡${esc(p.name)} se une a tu aventura!`); chatSys(`🐾 ${me.name} ha adoptado a ${p.name}`); sendPresence(true); openShop(); });
   mbody.querySelectorAll("[data-pe]").forEach(b => b.onclick = () => { me.pet = b.dataset.pe; save(); sendPresence(true); openShop(); });
@@ -936,6 +948,7 @@ window.addEventListener("beforeunload", () => pub("leave", { id: myId }));
 const roster = {}; // para el profe
 const chatLog = [];
 function onMsg(sub, d) {
+  if (sub.startsWith("desk/")) return onDesk(d);
   if (sub.startsWith("p/")) {
     if (d.id === myId) return;
     { const o0 = others[d.id]; if (o0 && d.t && o0.t && d.t < o0.t) return; // mensaje viejo que llega tarde por el otro servidor
@@ -1235,6 +1248,87 @@ function exportCsv() {
 $("#pplay") && ($("#pplay").onclick = () => window.open(location.pathname + "?sala=" + encodeURIComponent(SALA) + "&jugarprofe", "_blank"));
 $("#pcopy") && ($("#pcopy").onclick = () => { $("#plink").select(); navigator.clipboard && navigator.clipboard.writeText($("#plink").value); toast("Enlace copiado"); });
 
+// ---------- Patio exterior, escritorios propios y misiones divergentes ----------
+const PATIO = { id: 10, name: "Patio de estudio", tema: "Zona exterior · Escritorios", theme: "forest", challenges: [], intro: "¡Bienvenid@ al Patio de estudio! Aquí hay más escritorios. Ponte delante de uno libre y pulsa ESPACIO (o A) para quedártelo. Luego decóralo con cosas de la 👕 Tienda." };
+WBYID[10] = PATIO;
+const DESK_ITEMS = [
+  { id: "pc", ic: "💻", name: "Ordenador", price: 120 }, { id: "teclado", ic: "⌨️", name: "Teclado gamer", price: 80 },
+  { id: "raton", ic: "🖱️", name: "Ratón", price: 40 }, { id: "maceta", ic: "🪴", name: "Maceta", price: 50 },
+  { id: "lampara", ic: "💡", name: "Lámpara", price: 60 }, { id: "libros", ic: "📚", name: "Libros", price: 40 },
+  { id: "taza", ic: "☕", name: "Taza", price: 20 }, { id: "cascos", ic: "🎧", name: "Auriculares", price: 90 },
+  { id: "silla", ic: "🪑", name: "Silla gamer", price: 150 }, { id: "trofeo", ic: "🏆", name: "Trofeo", price: 200 }
+];
+const desks = JSON.parse(localStorage.getItem("nimolearn_desks_" + SALA) || "{}");
+function saveDesks() { try { localStorage.setItem("nimolearn_desks_" + SALA, JSON.stringify(desks)); } catch (e) {} }
+function myDeskKey() { return Object.keys(desks).find(k => desks[k] && desks[k].id === myId); }
+function pubDesk(key) { const d = desks[key] || { key, id: null }; if (mq && online) mq.publish(BASE + "/desk/" + key, JSON.stringify(d), { retain: true, qos: 1 }); }
+function onDesk(d) { if (!d || !d.key) return; const cur = desks[d.key]; if (cur && cur.t && d.t && d.t < cur.t) return; if (!d.id) delete desks[d.key]; else desks[d.key] = d; saveDesks(); }
+function buildPatio() {
+  const tiles = [], npcs = [], portals = [{ x: 10, y: 14, to: 0 }];
+  const deskX = [2, 3, 5, 6, 8, 12, 14, 15, 17, 18], deskY = [2, 5, 8, 11];
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    let t = "g";
+    if (x === 0 || y === 0 || x === MW - 1 || y === MH - 1) t = "ob";
+    else if (deskY.includes(y) && deskX.includes(x)) t = "desk";
+    else if (x === 10 || y === 13) t = "pth";
+    else if (hash(x, y, 77) > .9) t = "deco";
+    tiles.push(t);
+  }
+  tiles[14 * MW + 10] = "exit";
+  npcs.push({ x: 11, y: 13, kind: "sign2" });
+  return { theme: THEMES.forest, tiles, npcs, portals, wid: 10 };
+}
+function drawDeskTile(c, x, y, key) {
+  const P = x * T, Q = y * T, O = "#1b1730";
+  R(c, O, P, Q + 3, T, 11); R(c, "#a86b3a", P + 1, Q + 4, 14, 7); R(c, "#8a5528", P + 1, Q + 10, 14, 3);
+  const d = desks[key]; if (!d) { R(c, "#ffffff", P + 4, Q + 5, 5, 3); return; }
+  const it = new Set(d.items || []);
+  if (it.has("silla")) { R(c, O, P + 4, Q + 13, 8, 4); R(c, "#e63946", P + 5, Q + 13, 6, 3); R(c, "#111", P + 6, Q + 14, 4, 1); }
+  if (it.has("pc")) { R(c, O, P + 4, Q - 3, 8, 7); R(c, "#7df9ff", P + 5, Q - 2, 6, 4); R(c, O, P + 7, Q + 4, 2, 1); }
+  if (it.has("teclado")) { R(c, O, P + 3, Q + 6, 9, 2); R(c, "#ff4dd2", P + 4, Q + 6, 7, 1); }
+  if (it.has("raton")) { R(c, O, P + 12, Q + 6, 2, 2); }
+  if (it.has("maceta")) { R(c, "#c0603a", P + 13, Q + 1, 3, 3); R(c, "#2f8a45", P + 12, Q - 2, 4, 3); }
+  if (it.has("lampara")) { R(c, O, P + 1, Q - 3, 1, 7); R(c, "#ffd84a", P, Q - 4, 3, 2); }
+  if (it.has("libros")) { R(c, "#3a8bd9", P + 1, Q + 1, 2, 3); R(c, "#e07a5f", P + 3, Q + 1, 1, 3); }
+  if (it.has("taza")) { R(c, "#fff", P + 11, Q + 4, 2, 2); }
+  if (it.has("cascos")) { R(c, O, P + 1, Q + 6, 3, 1); R(c, O, P + 1, Q + 7, 1, 1); R(c, O, P + 3, Q + 7, 1, 1); }
+  if (it.has("trofeo")) { R(c, "#ffd84a", P + 9, Q - 2, 3, 3); R(c, "#ffd84a", P + 10, Q + 1, 1, 2); }
+}
+function deskKey(wid, x, y) { return `${wid}-${x}-${y}`; }
+function openDesk(wid, x, y) {
+  const key = deskKey(wid, x, y), d = desks[key], mine = myDeskKey();
+  if (d && d.id !== myId) return dialog(`Este es el escritorio de ${d.name}${(d.items || []).length ? `: ${d.items.map(i => (DESK_ITEMS.find(k => k.id === i) || {}).ic || "").join(" ")}` : "."} 🙂`, "Escritorio");
+  if (d && d.id === myId) return openShop("desk");
+  if (IS_PROF) return;
+  const take = () => { if (mine) { const old = desks[mine]; delete desks[mine]; pubDesk(mine); desks[key] = Object.assign({}, old, { key, t: now() }); } else desks[key] = { key, id: myId, name: me.name, items: me.deskItems || [], t: now() }; saveDesks(); pubDesk(key); sfx.crystal(); toast("🪑 ¡Este escritorio ya es tuyo! Decóralo desde la 👕 Tienda."); };
+  if (mine) talk(["Ya tienes un escritorio en otro sitio. ¿Te mudas aquí con todas tus cosas?"], "Escritorio", null, take); else take();
+}
+function deskSync() { const k = myDeskKey(); if (!k) return; desks[k].name = me.name; desks[k].items = me.deskItems || []; desks[k].t = now(); saveDesks(); pubDesk(k); }
+// Misiones divergentes (ampliación, más monedas)
+const MISIONES = {
+  1: "Inventa una forma de que tu alumnado se autoevalúe SIN poner ninguna nota numérica. ¿Qué instrumento usarías y en qué momento?",
+  2: "Convierte un ejercicio típico de libro (por ejemplo, «calcula el área de un rectángulo») en una tarea auténtica con producto y destinatario real.",
+  3: "Diseña un criterio de rúbrica que casi nadie evalúa pero que debería evaluarse, y escribe sus tres niveles de logro.",
+  4: "Propón una actividad de coevaluación en la que nadie se sienta juzgado. ¿Cómo la organizas y qué preguntas guían el feedback entre iguales?",
+  5: "Reescribe este feedback para que sea útil: «Está mal, repítelo». Usa la estructura dónde estás, a dónde vas y cómo llegar.",
+  6: "Inventa una mecánica de juego (insignias, misiones, niveles...) que premie el esfuerzo y la mejora, no solo acertar.",
+  7: "Imagina que en tu clase el 40 % suspende el mismo criterio. ¿Qué datos mirarías y qué tres decisiones tomarías después?",
+  8: "Diseña en cinco líneas un mini plan de evaluación para una semana: qué evalúas, cómo, quién evalúa y cuándo das feedback.",
+  9: "Escribe la duda de evaluación que más miedo te da para el examen y respóndetela como si fueras el profe."
+};
+const MIS_COINS = 30;
+function openMision(wid) {
+  const done = (me.mis || {})[wid], txt = MISIONES[wid];
+  openModal(`<div class="chead"><span class="tag">Misión divergente · Ampliación</span><h2>⭐ ${esc(WBYID[wid].name)}</h2><div class="who">No hay una única respuesta buena: sé original</div></div><p class="ctext">${esc(txt)}</p>${done ? `<div class="fb ok">✔ Ya la completaste. Tu respuesta: «${esc(done)}»</div>` : `<textarea id="mans" rows="5" placeholder="Escribe tu propuesta (mínimo 60 caracteres)"></textarea><div id="fbz"></div><button class="btn" id="msend">Enviar ⭐ (+${MIS_COINS} 🪙)</button>`}`);
+  const b = $("#msend"); if (!b) return;
+  b.onclick = () => { const v = $("#mans").value.trim(); if (v.length < 60) { $("#fbz").innerHTML = `<div class="fb ko">Desarróllalo un poco más (llevas ${v.length} de 60 caracteres).</div>`; return; }
+    me.mis = me.mis || {}; me.mis[wid] = v.slice(0, 600); save(); addCoins(MIS_COINS, "por la misión divergente"); sendAnswer({ id: "mis" + wid, title: "Misión divergente: " + WBYID[wid].name, type: "abierta" }, true, 1, v);
+    $("#fbz").innerHTML = `<div class="fb ok">⭐ ¡Misión completada! Tu idea se ha guardado en el 📜 Muro.</div>`; b.remove(); };
+}
+function drawMisionNpc(c, n, t) { const X = n.x * T, Y = n.y * T, b = Math.round(Math.sin(t / 250) * 1.5), O = "#1b1730", done = me && (me.mis || {})[world];
+  R(c, O, X + 5, Y + 8, 6, 8); R(c, "#6b4e2a", X + 6, Y + 9, 4, 7);
+  R(c, O, X + 3, Y + 1 + b, 10, 8); R(c, done ? "#9aa0a6" : "#ffd84a", X + 4, Y + 2 + b, 8, 6); R(c, done ? "#c9ced6" : "#fff6b0", X + 5, Y + 3 + b, 3, 2);
+  if (!done) return bubble(c, X, Y, "!", t); }
 // ---------- Enemigos que aparecen de repente ----------
 const FOE_BY_THEME = { forest: ["bird", "boar"], village: ["thief", "bird"], library: ["ghost", "bat"], lake: ["bird", "boar"], cave: ["bat", "ghost"], island: ["bird", "crab"], observatory: ["bird", "bat"], castle: ["ghost", "thief"], tower: ["ghost", "bat"] };
 const FOE = {
@@ -1248,7 +1342,7 @@ const FOE = {
 let foes = [], foeNext = 6000, foeHurt = 0, foeWorld = -1;
 function updateFoes(dt) {
   if (foeWorld !== world) { foes = []; foeWorld = world; foeNext = 5000; }
-  if (!world || IS_PROF || !me) return;
+  if (!world || world === 10 || IS_PROF || !me) return;
   const busy = modalOpen() || overOn;
   foeHurt = Math.max(0, foeHurt - dt);
   if (!busy) foeNext -= dt;
@@ -1309,6 +1403,8 @@ function addExtras(m, w) {
   free.sort((a, b) => hash(a[0], a[1], w.id * 57) - hash(b[0], b[1], w.id * 57));
   for (const [x, y] of free) { if (m.traps.length >= 2) break; if (m.traps.some(p => Math.abs(p.x - x) + Math.abs(p.y - y) < 5)) continue; m.traps.push({ x, y, key: `${w.id}:${x},${y}` }); }
 }
+function addMision(m) { const free = []; for (let y = 2; y < MH - 2; y++) for (let x = 2; x < MW - 2; x++) { const t = m.tiles[y * MW + x]; if (t === "ob" || t === "wat" || m.npcs.some(n => Math.abs(n.x - x) + Math.abs(n.y - y) < 2)) continue; if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => { const tt = m.tiles[(y + b) * MW + x + a]; return tt !== "ob" && tt !== "wat"; })) free.push([x, y]); }
+  free.sort((a, b) => hash(a[0], a[1], m.wid * 91) - hash(b[0], b[1], m.wid * 91)); if (free.length) m.npcs.push({ x: free[0][0], y: free[0][1], kind: "mision" }); }
 function obstState(n) { return (me && me.obs || {})[n.key] || ""; }
 function drawObst(c, n, t) {
   const X = n.x * T, Y = n.y * T, st = obstState(n), O = "#1b1730";
@@ -1441,7 +1537,7 @@ function dzStart() {
   }
   next(); requestAnimationFrame(frame);
 }
-if (Q.has("debug")) window.__nl = { getMap, checkTrap, interactObst, openDesafio, dzStart, openChallenge, openBoss, bossFight, openShop, openMap, enterWorld: w => { world = w; }, others: () => others, me: () => me, setMe: o => Object.assign(me, o), openQuick, talkSkip };
+if (Q.has("debug")) window.__nl = { openDesk, openMision, desks: () => desks, getMap, checkTrap, interactObst, openDesafio, dzStart, openChallenge, openBoss, bossFight, openShop, openMap, enterWorld: w => { world = w; }, others: () => others, me: () => me, setMe: o => Object.assign(me, o), openQuick, talkSkip };
 // ---------- Arranque ----------
 document.querySelectorAll(".sala").forEach(e => e.textContent = SALA);
 if (IS_PROF) { $("#login").classList.add("hide"); showProf(); } else showLogin();
