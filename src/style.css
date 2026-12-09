@@ -274,3 +274,5 @@ body.prof #rotate{display:none!important}
 .ohead .btn.ghost{background:rgba(255,255,255,.1);color:#f6ecd6;border-color:rgba(255,216,120,.6);box-shadow:none}
 #ohint{color:#f6ecd6}
 .pw{position:relative}.pw input{padding-right:44px!important}.pw .eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;font-size:20px;cursor:pointer;padding:2px 4px;line-height:1}
+.sk .tic{font-size:54px;line-height:96px;height:96px}
+.modal.locked #mclose{display:none}

@@ -283,6 +283,8 @@ body.prof #rotate{display:none!important}
 .ohead .btn.ghost{background:rgba(255,255,255,.1);color:#f6ecd6;border-color:rgba(255,216,120,.6);box-shadow:none}
 #ohint{color:#f6ecd6}
 .pw{position:relative}.pw input{padding-right:44px!important}.pw .eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;font-size:20px;cursor:pointer;padding:2px 4px;line-height:1}
+.sk .tic{font-size:54px;line-height:96px;height:96px}
+.modal.locked #mclose{display:none}
 </style>
 </head>
 <body>
@@ -1523,7 +1525,7 @@ if (Q.has("profe")) document.querySelectorAll("#game #chatlog, #game #tiles, #ga
 const SALA = (Q.get("sala") || "repaso-final").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30) || "repaso-final";
 const IS_PROF = Q.has("profe");
 const PLAYPROF = !IS_PROF && Q.has("jugarprofe");
-const BUILD = "NLB1796849018";
+const BUILD = "NLB1796849201";
 // Si hay una versión nueva publicada, avisar para recargar (evita versiones viejas en caché)
 setInterval(async () => { if (location.protocol !== "https:") return; try { const t = await fetch(location.pathname + "?nocache=" + Date.now(), { cache: "no-store" }).then(r => r.text()); const m = t.match(/NLB(\d{9,})/); if (m && "NLB" + m[1] !== BUILD && !document.querySelector("#upd")) { document.body.insertAdjacentHTML("beforeend", `<div id="upd" style="position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:70;background:#ffd84a;border:3px solid #22202b;padding:8px 12px;font-family:monospace;box-shadow:4px 4px 0 #22202b">✨ Hay una versión nueva del juego <button class="btn sm" onclick="location.reload()">Actualizar</button></div>`); } } catch (e) {} }, 60000);
 const PROF_PIN = "nimo2026";
@@ -1611,7 +1613,7 @@ const mapCache = {};
 function getMap(wid) {
   if (mapCache[wid]) return mapCache[wid];
   let m;
-  if (wid === 0) m = buildHub(); else m = buildWorld(WBYID[wid]);
+  if (wid === 0) m = buildHub(); else { m = buildWorld(WBYID[wid]); addExtras(m, WBYID[wid]); }
   return (mapCache[wid] = m);
 }
 function buildHub() {
@@ -1750,6 +1752,7 @@ function drawHubTile(c, tt, x, y, t) {
 }
 function drawNPC(c, n, t) {
   const X = n.x * T, Y = n.y * T;
+  if (n.kind === "obst") return drawObst(c, n, t);
   if (n.kind === "nimo") { drawFox(c, X, Y, t); return bubble(c, X, Y, "?", t); }
   if (n.kind === "shop") { R(c, OUT, X - 2, Y + 4, 20, 12); R(c, "#d63a3a", X - 1, Y + 5, 18, 3); R(c, "#ffffff", X + 2, Y + 5, 3, 3); R(c, "#ffffff", X + 9, Y + 5, 3, 3); R(c, "#c98b3a", X - 1, Y + 8, 18, 7); drawChar(c, X, Y - 6, "down", 0, { tone: TONES[1], hair: HAIRS[4], shirt: "#ffd84a", pants: "#3a3a5a", hat: "wizard", hatc: "#e86ab0" }); return bubble(c, X, Y - 4, "$", t); }
   if (n.kind === "arena") { const f = Math.floor(t / 200) % 2; R(c, OUT, X - 1, Y - 6, 18, 22); R(c, "#7a6f9b", X, Y - 5, 16, 20); R(c, "#9d93c2", X, Y - 5, 16, 3); R(c, "#1e1640", X + 4, Y + 1, 8, 14); R(c, "#4a3b78", X + 5, Y + 2, 6, 13); R(c, "#ffd84a", X + 7, Y + 4 + f, 2, 2); R(c, OUT, X + 3, Y - 12, 10, 7); R(c, "#e63946", X + 4, Y - 11, 8, 5); R(c, "#fff", X + 5, Y - 10, 1, 3); R(c, "#fff", X + 10, Y - 10, 1, 3); R(c, "#fff", X + 6, Y - 9, 4, 1); nameTag(c, X, Y - 10, "⚔️ Desafío", "#ffd84a"); return; }
@@ -1780,6 +1783,7 @@ function render(t) {
   if (voice.on && !IS_PROF) { cx.save(); cx.beginPath(); cx.rect(player.px - VR * T, player.py - VR * T, (2 * VR + 1) * T, (2 * VR + 1) * T); cx.fillStyle = "rgba(127,208,255,.10)"; cx.fill(); cx.setLineDash([4, 4]); cx.strokeStyle = "rgba(127,208,255,.7)"; cx.lineWidth = 1; cx.stroke(); cx.restore(); }
   // entidades ordenadas por y
   const ents = [];
+  drawTraps(cx, m);
   m.npcs.forEach(n => ents.push({ y: n.y * T, f: () => drawNPC(cx, n, t) }));
   Object.values(others).forEach(o => { if (o.world !== world || now() - o.seen > 15000) return; o.rx += (o.x * T - o.rx) * .25; o.ry += (o.y * T - o.ry) * .25; const mv = Math.abs(o.x * T - o.rx) + Math.abs(o.y * T - o.ry) > 1; if (o.pet) ents.push({ y: o.ry - 1, f: () => drawPet(cx, o.rx - 8, o.ry + 4, o.pet, t) }); ents.push({ y: o.ry, f: () => { const [mx, my] = bodyOff(o.id, o.mood, t); const ex = exprOf(o.id, o.mood); drawChar(cx, o.rx + mx, o.ry + my, ex && !mv ? "down" : o.dir || "down", mv ? Math.floor(t / 120) : 0, Object.assign({}, lookOf(o), { expr: ex })); moodBadge(cx, o.rx, o.ry, o.mood, t); emoFloat(cx, o.id, o.rx, o.ry); nameTag(cx, o.rx, o.ry, o.name + (o.peer && voice.calls[o.peer] ? " 🔊" : o.media ? " 🎙" : ""), "#ffe9a8"); } }); });
   if (me.pet) { const pt = player.petPos || (player.petPos = { x: player.px, y: player.py }); const off = { up: [0, 10], down: [0, -10], left: [10, 0], right: [-10, 0] }[player.dir]; pt.x += (player.px + off[0] - pt.x) * .08; pt.y += (player.py + off[1] - pt.y) * .08; ents.push({ y: pt.y, f: () => drawPet(cx, pt.x + 2, pt.y + 4, me.pet, t) }); }
@@ -1799,6 +1803,7 @@ function tryMove(dir) {
   if (portal) { if (portal.to && !unlocked(portal.to)) { toast(portal.to === 9 ? "🔒 La Torre se abre con 4 💎 (o 30 retos hechos)" : `🔒 Supera 3 retos de <b>${esc(WBYID[portal.to - 1].name)}</b> para abrir esta puerta`); sfx.bad(); return; } enterWorld(portal.to); return; }
   if (solid(m, nx, ny)) { sendPresence(); return; }
   player.x = nx; player.y = ny; player.moving = true; sendPresence(); me.px = nx; me.py = ny; saveSoon();
+  if (world) checkTrap(nx, ny);
 }
 function stepAnim(dt) {
   if (!player.moving) return;
@@ -1833,6 +1838,7 @@ function interact() {
   if (n.kind === "nimo") return openNimo();
   if (n.kind === "shop") return openShop();
   if (n.kind === "arena") return openDesafio();
+  if (n.kind === "obst") return interactObst(n);
   if (n.kind === "fountain") { me.lives = maxLives(); save(); updateHud(); sfx.crystal(); return dialog("Bebes de la Fuente del Feedback... ¡Recuperas todas las vidas! ❤️ Vuelve cuando lo necesites.", "Fuente de recuperación"); }
   if (n.kind === "boss") return openBoss();
   if (n.kind === "sign") return openResumen(world);
@@ -1917,7 +1923,7 @@ function addCoins(n, why, raw) { if (!raw && has("magnet")) n = Math.round(n * 1
 const modal = $("#modal"), mbody = $("#mbody");
 function modalOpen() { return !modal.classList.contains("hide") || !!talkState; }
 function openModal(html, cls = "") { mbody.innerHTML = html; modal.className = "modal " + cls; mbody.scrollTop = 0; }
-function closeModal() { modal.className = "modal hide"; ttsStop(); updateHud(); }
+function closeModal() { if (trapLock) return toast("🕳️ Primero responde para salir de la trampa"); modal.className = "modal hide"; ttsStop(); updateHud(); }
 // ---------- Leer en voz alta ----------
 let ttsVoice = null;
 function ttsPick() { if (!window.speechSynthesis) return null; const v = speechSynthesis.getVoices().filter(x => /^es/i.test(x.lang)); return v.find(x => /es-ES/i.test(x.lang) && /google|natural|online|helena|laura|elvira|alvaro|pablo/i.test(x.name)) || v.find(x => /es-ES/i.test(x.lang)) || v[0] || null; }
@@ -2384,11 +2390,14 @@ function openShop() {
   <p><button class="btn sm" id="shprof">✏️ Cambiar mi nombre, piel o pelo</button></p>
   <p class="ctext">Llegaste con lo puesto. Gana monedas en los mundos, en el chat y ayudando a otros, y desbloquea atuendos. ¡Todos verán tu nuevo look!</p>
   <div class="shop">${SKINS.map(s => { const o = owned.has(s.id), eq = me.skin === s.id; return `<div class="sk ${eq ? "eq" : ""}"><canvas width="96" height="96" data-sk="${s.id}"></canvas><b>${esc(s.name)}</b><small>${esc(s.desc)}</small>${SKIN_ABIL[s.id] ? `<small class="perk" title="${esc(SKIN_ABIL[s.id].map(a => ABIL.find(b => b.id === a).desc).join(" "))}">Poder: ${esc(skinPerk(s.id))}</small>` : ""}${eq ? `<button class="btn sm" disabled>Puesto ✔</button>` : o ? `<button class="btn sm" data-eq="${s.id}">Ponérmelo</button>` : `<button class="btn sm buy" data-buy="${s.id}" ${me.coins < s.price ? "disabled" : ""}>🪙 ${s.price}</button>`}</div>`; }).join("")}</div>
+  <h3 class="shh">🛠️ Herramientas (rompen obstáculos y abren cofres)</h3>
+  <div class="shop">${TOOLS.map(t => { const o = (me.tools || []).includes(t.id); return `<div class="sk"><div class="tic">${t.ic}</div><b>${esc(t.name)}</b><small>${esc(t.desc)}</small>${o ? `<button class="btn sm" disabled>Tuya ✔</button>` : `<button class="btn sm buy" data-tb="${t.id}" ${me.coins < t.price ? "disabled" : ""}>🪙 ${t.price}</button>`}</div>`; }).join("")}</div>
   <h3 class="shh">🐾 Mascotas (te acompañan y te ayudan)</h3>
   <div class="shop">${PETS.map(p => { const o = (me.pets || []).includes(p.id), eq = me.pet === p.id; return `<div class="sk ${eq ? "eq" : ""}"><canvas width="96" height="96" data-pt="${p.id}"></canvas><b>${esc(p.name)}</b><small>${esc(p.desc)}</small>${eq ? `<button class="btn sm ghost" data-unpet="1">Dejar en casa</button>` : o ? `<button class="btn sm" data-pe="${p.id}">Llevar conmigo</button>` : `<button class="btn sm buy" data-pb="${p.id}" ${me.coins < p.price ? "disabled" : ""}>🪙 ${p.price}</button>`}</div>`; }).join("")}</div>
   <div class="custom"><b>Personaliza:</b> Piel ${TONES.map((c, i) => `<button class="sw ${me.tone === i ? "on" : ""}" style="background:${c}" data-tone="${i}"></button>`).join("")} Pelo ${HAIRS.map((c, i) => `<button class="sw ${me.hair === i ? "on" : ""}" style="background:${c}" data-hair="${i}"></button>`).join("")}</div>`, "wide");
   mbody.querySelectorAll("[data-sk]").forEach(c => { const k = c.getContext("2d"); k.imageSmoothingEnabled = false; k.scale(5, 5); drawChar(k, 1.5, 2, "down", 0, lookOf({ ...me, skin: c.dataset.sk })); });
   mbody.querySelectorAll("[data-pt]").forEach(c => { const k = c.getContext("2d"); k.imageSmoothingEnabled = false; k.fillStyle = "#9fdc85"; k.fillRect(0, 0, 96, 96); k.scale(6, 6); drawPet(k, 3, 2, c.dataset.pt, 0); });
+  mbody.querySelectorAll("[data-tb]").forEach(b => b.onclick = () => { const t = TOOLS.find(x => x.id === b.dataset.tb); if (me.coins < t.price) return; me.coins -= t.price; me.tools = (me.tools || []).concat(t.id); save(); sfx.crystal(); toast(`${t.ic} ¡Ya tienes ${esc(t.name)}! Busca obstáculos en los mundos.`); openShop(); });
   mbody.querySelectorAll("[data-pb]").forEach(b => b.onclick = () => { const p = PETS.find(x => x.id === b.dataset.pb); if (me.coins < p.price) return; me.coins -= p.price; me.pets = (me.pets || []).concat(p.id); me.pet = p.id; save(); sfx.crystal(); toast(`🐾 ¡${esc(p.name)} se une a tu aventura!`); chatSys(`🐾 ${me.name} ha adoptado a ${p.name}`); sendPresence(true); openShop(); });
   mbody.querySelectorAll("[data-pe]").forEach(b => b.onclick = () => { me.pet = b.dataset.pe; save(); sendPresence(true); openShop(); });
   mbody.querySelectorAll("[data-unpet]").forEach(b => b.onclick = () => { me.pet = null; save(); sendPresence(true); openShop(); });
@@ -2743,6 +2752,71 @@ function exportCsv() {
 $("#pplay") && ($("#pplay").onclick = () => window.open(location.pathname + "?sala=" + encodeURIComponent(SALA) + "&jugarprofe", "_blank"));
 $("#pcopy") && ($("#pcopy").onclick = () => { $("#plink").select(); navigator.clipboard && navigator.clipboard.writeText($("#plink").value); toast("Enlace copiado"); });
 
+// ---------- Obstáculos, cofres y trampas (opcionales) ----------
+const TOOLS = [
+  { id: "baston", lvl: 1, ic: "🪵", name: "Bastón", price: 90, desc: "Rompe los arbustos de ramas secas." },
+  { id: "hacha", lvl: 2, ic: "🪓", name: "Hacha", price: 220, desc: "Corta arbustos de ramas y hojas (y los secos)." },
+  { id: "pico", lvl: 3, ic: "⛏️", name: "Pico", price: 380, desc: "Rompe las piedras (y todo lo anterior)." }
+];
+const OBST = { 1: { name: "arbusto de ramas secas", prize: 15 }, 2: { name: "arbusto de ramas y hojas", prize: 30 }, 3: { name: "piedra", prize: 60 } };
+function toolLvl() { return Math.max(0, ...TOOLS.filter(t => (me.tools || []).includes(t.id)).map(t => t.lvl)); }
+function addExtras(m, w) {
+  const open = (x, y) => { const t = m.tiles[y * MW + x]; return t !== "ob" && t !== "wat" && t !== "exit" && !m.npcs.some(n => n.x === x && n.y === y); };
+  const reach = () => { const start = [10, 13], seen = new Set(["10,13"]), q = [start]; while (q.length) { const [x, y] = q.shift(); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b]) => { const nx = x + a, ny = y + b, k = nx + "," + ny; if (nx < 1 || ny < 1 || nx >= MW - 1 || ny >= MH - 1 || seen.has(k) || !open(nx, ny)) return; seen.add(k); q.push([nx, ny]); }); } return seen; };
+  const allOk = s => m.npcs.every(n => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => s.has((n.x + a) + "," + (n.y + b))));
+  const near = (x, y, d) => m.npcs.some(n => Math.abs(n.x - x) <= d && Math.abs(n.y - y) <= d) || (Math.abs(x - 10) <= 2 && y >= 11);
+  let cand = [...reach()].map(k => k.split(",").map(Number)).filter(([x, y]) => !near(x, y, 1));
+  cand.sort((a, b) => hash(a[0], a[1], w.id * 31) - hash(b[0], b[1], w.id * 31));
+  const placed = [];
+  for (const lvl of [1, 2, 3]) {
+    for (let i = 0; i < cand.length; i++) { const [x, y] = cand[i]; if (placed.some(p => Math.abs(p[0] - x) + Math.abs(p[1] - y) < 4)) continue;
+      const n = { x, y, kind: "obst", lvl, key: `${w.id}:${x},${y}` }; m.npcs.push(n); if (allOk(reach())) { placed.push([x, y]); cand.splice(i, 1); break; } m.npcs.pop(); }
+  }
+  m.traps = [];
+  const free = [...reach()].map(k => k.split(",").map(Number)).filter(([x, y]) => !near(x, y, 1) && !placed.some(p => Math.abs(p[0] - x) + Math.abs(p[1] - y) < 2));
+  free.sort((a, b) => hash(a[0], a[1], w.id * 57) - hash(b[0], b[1], w.id * 57));
+  for (const [x, y] of free) { if (m.traps.length >= 2) break; if (m.traps.some(p => Math.abs(p.x - x) + Math.abs(p.y - y) < 5)) continue; m.traps.push({ x, y, key: `${w.id}:${x},${y}` }); }
+}
+function obstState(n) { return (me && me.obs || {})[n.key] || ""; }
+function drawObst(c, n, t) {
+  const X = n.x * T, Y = n.y * T, st = obstState(n), O = "#1b1730";
+  if (st) { // cofre
+    if (st === "open") { R(c, O, X + 2, Y + 6, 12, 9); R(c, "#7a4a22", X + 3, Y + 7, 10, 7); R(c, O, X + 2, Y + 2, 12, 5); R(c, "#a0662e", X + 3, Y + 3, 10, 3); R(c, "#3a2412", X + 4, Y + 7, 8, 2); return; }
+    const b = Math.floor(t / 400) % 2; R(c, O, X + 2, Y + 5, 12, 10); R(c, "#a0662e", X + 3, Y + 6, 10, 8); R(c, "#7a4a22", X + 3, Y + 9, 10, 1); R(c, "#ffd84a", X + 7, Y + 8, 2, 3); R(c, "#ffd84a", X + 3, Y + 6, 1, 8); R(c, "#ffd84a", X + 12, Y + 6, 1, 8); if (b) R(c, "#fff6b0", X + 12, Y + 4, 2, 2); return bubble(c, X, Y, "$", t);
+  }
+  if (n.lvl === 1) { R(c, O, X + 1, Y + 5, 14, 10); R(c, "#9a7a4a", X + 2, Y + 6, 12, 8); for (let k = 0; k < 6; k++) { R(c, "#6b4e2a", X + 2 + k * 2, Y + 4 + (k % 2) * 2, 1, 9); } R(c, "#c9a46a", X + 4, Y + 7, 2, 1); R(c, "#c9a46a", X + 10, Y + 9, 2, 1); }
+  else if (n.lvl === 2) { R(c, O, X, Y + 2, 16, 13); R(c, "#2f7a3a", X + 1, Y + 3, 14, 11); R(c, "#3f9a4a", X + 3, Y + 4, 5, 4); R(c, "#3f9a4a", X + 9, Y + 6, 4, 4); R(c, "#6b4e2a", X + 5, Y + 9, 6, 1); R(c, "#6b4e2a", X + 7, Y + 6, 1, 7); R(c, "#1f5a2a", X + 2, Y + 11, 12, 2); }
+  else { R(c, O, X + 1, Y + 4, 14, 11); R(c, "#8a8f9a", X + 2, Y + 5, 12, 9); R(c, "#b0b6c2", X + 3, Y + 5, 6, 3); R(c, "#5f6470", X + 2, Y + 12, 12, 2); R(c, O, X + 8, Y + 7, 1, 3); R(c, O, X + 9, Y + 9, 2, 1); }
+}
+function drawTraps(c, m) { (m.traps || []).forEach(p => { if (!(me.traps || {})[p.key]) return; const X = p.x * T, Y = p.y * T; R(c, "#1b1730", X + 3, Y + 6, 10, 6); R(c, "#000", X + 4, Y + 7, 8, 4); R(c, "#6b4e2a", X + 2, Y + 5, 2, 1); R(c, "#6b4e2a", X + 12, Y + 11, 2, 1); }); }
+function interactObst(n) {
+  const st = obstState(n), o = OBST[n.lvl];
+  if (st === "open") return dialog("Este cofre ya está vacío. ¡Busca más obstáculos en otros mundos!", "Cofre");
+  if (st === "broken") return openChest(n);
+  if (toolLvl() >= n.lvl) { me.obs = me.obs || {}; me.obs[n.key] = "broken"; save(); sfx.crystal(); toast(`💥 ¡Has roto el ${o.name}! Detrás había un cofre: ábrelo.`); return; }
+  const need = TOOLS.find(t => t.lvl === n.lvl);
+  dialog(`Un ${o.name} bloquea algo que brilla... Para romperlo necesitas ${need.ic} ${need.name} (o una herramienta mejor). La encontrarás en la 👕 Tienda del aula.`, "Obstáculo");
+}
+function quizBox(title, intro, onOk, onKo, lock) {
+  const pool = dzPool(); let i = 0;
+  const ask = () => { const q = pool[i++ % pool.length];
+    openModal(`<div class="chead"><span class="tag">${esc(title)}</span><h2>${intro}</h2></div><p class="ctext">${esc(q.q)}</p><div class="opts"><button class="opt" data-s="A">A · ${esc(q.A)}</button><button class="opt" data-s="B">B · ${esc(q.B)}</button></div><div id="fbz"></div>`, "small" + (lock ? " locked" : ""));
+    mbody.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { mbody.querySelectorAll("[data-s]").forEach(x => x.disabled = true); const ok = b.dataset.s === q.ok; b.classList.add(ok ? "good" : "bad");
+      if (ok) { sfx.ok(); $("#fbz").innerHTML = fbBox(true, q.fb) + `<button class="btn" id="cont">Continuar ▶</button>`; $("#cont").onclick = () => { trapLock = false; closeModal(); }; onOk(); }
+      else { sfx.bad(); const r = onKo(q); $("#fbz").innerHTML = fbBox(false, `La buena era: ${q.ok === "A" ? q.A : q.B}. ${q.fb || ""}`) + `<button class="btn" id="cont">${r === "retry" ? "Otra pregunta ▶" : "Continuar ▶"}</button>`; $("#cont").onclick = () => { if (r === "retry") ask(); else { trapLock = false; closeModal(); } }; } }); };
+  ask();
+}
+function openChest(n) {
+  const o = OBST[n.lvl];
+  quizBox("Cofre", `🎁 Cofre del ${esc(o.name)}`, () => { me.obs[n.key] = "open"; save(); addCoins(o.prize, "del cofre"); if (n.lvl === 3 && me.lives < maxLives()) { me.lives++; save(); updateHud(); toast("❤️ +1 vida"); } },
+    () => { me.obs[n.key] = "open"; save(); addCoins(Math.ceil(o.prize / 3), "del cofre (consuelo)"); return "end"; });
+}
+let trapLock = false;
+function checkTrap(x, y) {
+  const m = getMap(world), p = (m.traps || []).find(p => p.x === x && p.y === y); if (!p || (me.traps || {})[p.key] || IS_PROF) return;
+  me.traps = me.traps || {}; me.traps[p.key] = 1; const lost = Math.min(10, me.coins); me.coins -= lost; save(); updateHud(); sfx.bad();
+  setTimeout(() => { trapLock = true; quizBox("¡Trampa!", `🕳️ ¡Has caído en una trampa! Pierdes ${lost} 🪙.<br><small>Para salir, responde bien:</small>`, () => toast("🧗 ¡Has salido de la trampa!"), () => "retry", true); }, 250);
+}
 // ---------- Sala del Desafío (ampliación: saltar a la respuesta correcta) ----------
 const DZ_CAP = 120;
 function dzPool() {
@@ -2835,7 +2909,7 @@ function dzStart() {
   }
   next(); requestAnimationFrame(frame);
 }
-if (Q.has("debug")) window.__nl = { openDesafio, dzStart, openChallenge, openBoss, bossFight, openShop, openMap, enterWorld: w => { world = w; }, others: () => others, me: () => me, setMe: o => Object.assign(me, o), openQuick, talkSkip };
+if (Q.has("debug")) window.__nl = { getMap, checkTrap, interactObst, openDesafio, dzStart, openChallenge, openBoss, bossFight, openShop, openMap, enterWorld: w => { world = w; }, others: () => others, me: () => me, setMe: o => Object.assign(me, o), openQuick, talkSkip };
 // ---------- Arranque ----------
 document.querySelectorAll(".sala").forEach(e => e.textContent = SALA);
 if (IS_PROF) { $("#login").classList.add("hide"); showProf(); } else showLogin();
