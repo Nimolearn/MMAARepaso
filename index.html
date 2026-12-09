@@ -202,7 +202,8 @@ body.prof #rotate{display:none!important}
 .tile.audio{aspect-ratio:auto;height:40px;grid-column:span 2}.tile.audio video{position:absolute;width:1px;height:1px;opacity:0}.tile.audio::after{font-size:18px;justify-content:flex-end;padding-right:8px}.tile.audio span{top:0;bottom:0;display:flex;align-items:center;background:none}
 .tile.far{opacity:.35}.tile.far::after{content:"🔇"}
 #tiles{min-height:46px;align-content:start}
-#bVoice{min-width:230px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bVoice{width:240px;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:900px){#bVoice{width:150px}}
 </style>
 </head>
 <body>
@@ -1375,7 +1376,7 @@ if (Q.has("profe")) document.querySelectorAll("#game #chatlog, #game #tiles, #ga
 const SALA = (Q.get("sala") || "repaso-final").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30) || "repaso-final";
 const IS_PROF = Q.has("profe");
 const PLAYPROF = !IS_PROF && Q.has("jugarprofe");
-const BUILD = "NLB1796836792";
+const BUILD = "NLB1796836907";
 // Si hay una versión nueva publicada, avisar para recargar (evita versiones viejas en caché)
 setInterval(async () => { if (location.protocol !== "https:") return; try { const t = await fetch(location.pathname + "?nocache=" + Date.now(), { cache: "no-store" }).then(r => r.text()); const m = t.match(/NLB(\d{9,})/); if (m && "NLB" + m[1] !== BUILD && !document.querySelector("#upd")) { document.body.insertAdjacentHTML("beforeend", `<div id="upd" style="position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:70;background:#ffd84a;border:3px solid #22202b;padding:8px 12px;font-family:monospace;box-shadow:4px 4px 0 #22202b">✨ Hay una versión nueva del juego <button class="btn sm" onclick="location.reload()">Actualizar</button></div>`); } } catch (e) {} }, 60000);
 const PROF_PIN = "nimo2026";
@@ -2261,6 +2262,7 @@ const chatLog = [];
 function onMsg(sub, d) {
   if (sub.startsWith("p/")) {
     if (d.id === myId) return;
+    if (others[d.id] && d.t && others[d.id].t && d.t < others[d.id].t) return; // mensaje viejo que llega tarde por el otro servidor
     const isNew = !others[d.id] || now() - (others[d.id].seen || 0) > 15000;
     if (isNew && !IS_PROF && me && d.name) { toast(`👋 <b>${esc(d.name)}</b> ha entrado en el juego`, 2500); if (overOn) setTimeout(renderOver, 50); }
     const o = others[d.id] || (others[d.id] = { rx: d.x * T, ry: d.y * T });

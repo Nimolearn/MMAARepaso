@@ -891,6 +891,7 @@ const chatLog = [];
 function onMsg(sub, d) {
   if (sub.startsWith("p/")) {
     if (d.id === myId) return;
+    if (others[d.id] && d.t && others[d.id].t && d.t < others[d.id].t) return; // mensaje viejo que llega tarde por el otro servidor
     const isNew = !others[d.id] || now() - (others[d.id].seen || 0) > 15000;
     if (isNew && !IS_PROF && me && d.name) { toast(`👋 <b>${esc(d.name)}</b> ha entrado en el juego`, 2500); if (overOn) setTimeout(renderOver, 50); }
     const o = others[d.id] || (others[d.id] = { rx: d.x * T, ry: d.y * T });
