@@ -1522,7 +1522,7 @@ if (Q.has("profe")) document.querySelectorAll("#game #chatlog, #game #tiles, #ga
 const SALA = (Q.get("sala") || "repaso-final").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30) || "repaso-final";
 const IS_PROF = Q.has("profe");
 const PLAYPROF = !IS_PROF && Q.has("jugarprofe");
-const BUILD = "NLB1796847749";
+const BUILD = "NLB1796847910";
 // Si hay una versión nueva publicada, avisar para recargar (evita versiones viejas en caché)
 setInterval(async () => { if (location.protocol !== "https:") return; try { const t = await fetch(location.pathname + "?nocache=" + Date.now(), { cache: "no-store" }).then(r => r.text()); const m = t.match(/NLB(\d{9,})/); if (m && "NLB" + m[1] !== BUILD && !document.querySelector("#upd")) { document.body.insertAdjacentHTML("beforeend", `<div id="upd" style="position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:70;background:#ffd84a;border:3px solid #22202b;padding:8px 12px;font-family:monospace;box-shadow:4px 4px 0 #22202b">✨ Hay una versión nueva del juego <button class="btn sm" onclick="location.reload()">Actualizar</button></div>`); } } catch (e) {} }, 60000);
 const PROF_PIN = "nimo2026";
@@ -1562,7 +1562,7 @@ function save() { if (me) localStorage.setItem(LS, JSON.stringify(me)); }
 let svT = null; function saveSoon() { clearTimeout(svT); svT = setTimeout(save, 400); }
 function load() { try { return JSON.parse(localStorage.getItem(LS)); } catch (e) { return null; } }
 function lookOf(p) { const s = SKINS.find(k => k.id === p.skin) || SKINS[0], g = p.g === "chica" ? "chica" : "chico", base = s.id === "aprendiz"; return { g, skirt: g === "chica" && base, tone: TONES[p.tone || 0], hair: HAIRS[p.hair || 0], shirt: base && g === "chica" ? "#e07a5f" : s.shirt, pants: base && g === "chica" ? "#3d5a80" : s.pants, hat: s.hat, hatc: s.hatc, cape: s.cape }; }
-function genBtns(cur) { return [["chica", "👧 Chica"], ["chico", "👦 Chico"]].map(([v, l]) => `<button type="button" class="btn sm gen ${cur === v ? "on" : ""}" data-g="${v}">${l}</button>`).join(""); }
+function genBtns(cur) { return [["chica", "👧🏻 Chica"], ["chico", "🧒🏻 Chico"]].map(([v, l]) => `<button type="button" class="btn sm gen ${cur === v ? "on" : ""}" data-g="${v}">${l}</button>`).join(""); }
 function crystals(p) { return ALL.filter(w => p.boss && p.boss[w.id]).map(w => w.id); }
 const ABIL = [
   { w: 1, id: "joker", ic: "🃏", name: "Comodín", desc: "3 usos por mundo: elimina opciones incorrectas o coloca 2 elementos bien." },

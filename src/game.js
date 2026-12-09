@@ -45,7 +45,7 @@ function save() { if (me) localStorage.setItem(LS, JSON.stringify(me)); }
 let svT = null; function saveSoon() { clearTimeout(svT); svT = setTimeout(save, 400); }
 function load() { try { return JSON.parse(localStorage.getItem(LS)); } catch (e) { return null; } }
 function lookOf(p) { const s = SKINS.find(k => k.id === p.skin) || SKINS[0], g = p.g === "chica" ? "chica" : "chico", base = s.id === "aprendiz"; return { g, skirt: g === "chica" && base, tone: TONES[p.tone || 0], hair: HAIRS[p.hair || 0], shirt: base && g === "chica" ? "#e07a5f" : s.shirt, pants: base && g === "chica" ? "#3d5a80" : s.pants, hat: s.hat, hatc: s.hatc, cape: s.cape }; }
-function genBtns(cur) { return [["chica", "👧 Chica"], ["chico", "👦 Chico"]].map(([v, l]) => `<button type="button" class="btn sm gen ${cur === v ? "on" : ""}" data-g="${v}">${l}</button>`).join(""); }
+function genBtns(cur) { return [["chica", "👧🏻 Chica"], ["chico", "🧒🏻 Chico"]].map(([v, l]) => `<button type="button" class="btn sm gen ${cur === v ? "on" : ""}" data-g="${v}">${l}</button>`).join(""); }
 function crystals(p) { return ALL.filter(w => p.boss && p.boss[w.id]).map(w => w.id); }
 const ABIL = [
   { w: 1, id: "joker", ic: "🃏", name: "Comodín", desc: "3 usos por mundo: elimina opciones incorrectas o coloca 2 elementos bien." },
