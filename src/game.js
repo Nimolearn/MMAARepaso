@@ -942,7 +942,7 @@ $("#bChat") && ($("#bChat").onclick = () => { document.body.classList.toggle("si
 const voice = { on: false, cam: false, stream: null, peer: null, peerId: null, calls: {} };
 async function voiceStart(cam) {
   try {
-    voice.stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: cam ? { width: 320, height: 240 } : false });
+    voice.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: cam ? { width: 320, height: 240 } : false });
   } catch (e) { toast("No se pudo acceder al micro/cámara. Revisa los permisos del navegador."); return; }
   voice.on = true; voice.cam = !!cam;
   addTile("me", IS_PROF ? "Profe" : me.name + " (tú)", voice.stream, true);
@@ -992,7 +992,7 @@ function voiceWorldChanged() { if (voice.on) { Object.values(voice.calls).forEac
 function addTile(id, name, stream, mine) {
   let t = document.querySelector(`#tiles [data-t="${CSS.escape(id)}"]`);
   if (!t) { t = document.createElement("div"); t.className = "tile" + (mine ? " me" : ""); t.dataset.t = id; t.innerHTML = `<video autoplay playsinline ${mine ? "muted" : ""}></video><span></span>`; $("#tiles").appendChild(t); }
-  t.querySelector("video").srcObject = stream; t.querySelector("span").textContent = name;
+  const v = t.querySelector("video"); if (mine) { v.muted = true; v.volume = 0; } v.srcObject = stream; t.querySelector("span").textContent = name;
   t.classList.toggle("audio", !stream.getVideoTracks().length);
 }
 function removeTile(id) { const t = document.querySelector(`#tiles [data-t="${CSS.escape(id)}"]`); if (t) t.remove(); }

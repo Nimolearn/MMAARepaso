@@ -1371,7 +1371,7 @@ if (Q.has("profe")) document.querySelectorAll("#game #chatlog, #game #tiles, #ga
 const SALA = (Q.get("sala") || "repaso-final").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30) || "repaso-final";
 const IS_PROF = Q.has("profe");
 const PLAYPROF = !IS_PROF && Q.has("jugarprofe");
-const BUILD = "NLB1796833316";
+const BUILD = "NLB1796833650";
 // Si hay una versión nueva publicada, avisar para recargar (evita versiones viejas en caché)
 setInterval(async () => { if (location.protocol !== "https:") return; try { const t = await fetch(location.pathname + "?nocache=" + Date.now(), { cache: "no-store" }).then(r => r.text()); const m = t.match(/NLB(\d{9,})/); if (m && "NLB" + m[1] !== BUILD && !document.querySelector("#upd")) { document.body.insertAdjacentHTML("beforeend", `<div id="upd" style="position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:70;background:#ffd84a;border:3px solid #22202b;padding:8px 12px;font-family:monospace;box-shadow:4px 4px 0 #22202b">✨ Hay una versión nueva del juego <button class="btn sm" onclick="location.reload()">Actualizar</button></div>`); } } catch (e) {} }, 60000);
 const PROF_PIN = "nimo2026";
@@ -2308,7 +2308,7 @@ $("#bChat") && ($("#bChat").onclick = () => { document.body.classList.toggle("si
 const voice = { on: false, cam: false, stream: null, peer: null, peerId: null, calls: {} };
 async function voiceStart(cam) {
   try {
-    voice.stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: cam ? { width: 320, height: 240 } : false });
+    voice.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: cam ? { width: 320, height: 240 } : false });
   } catch (e) { toast("No se pudo acceder al micro/cámara. Revisa los permisos del navegador."); return; }
   voice.on = true; voice.cam = !!cam;
   addTile("me", IS_PROF ? "Profe" : me.name + " (tú)", voice.stream, true);
@@ -2358,7 +2358,7 @@ function voiceWorldChanged() { if (voice.on) { Object.values(voice.calls).forEac
 function addTile(id, name, stream, mine) {
   let t = document.querySelector(`#tiles [data-t="${CSS.escape(id)}"]`);
   if (!t) { t = document.createElement("div"); t.className = "tile" + (mine ? " me" : ""); t.dataset.t = id; t.innerHTML = `<video autoplay playsinline ${mine ? "muted" : ""}></video><span></span>`; $("#tiles").appendChild(t); }
-  t.querySelector("video").srcObject = stream; t.querySelector("span").textContent = name;
+  const v = t.querySelector("video"); if (mine) { v.muted = true; v.volume = 0; } v.srcObject = stream; t.querySelector("span").textContent = name;
   t.classList.toggle("audio", !stream.getVideoTracks().length);
 }
 function removeTile(id) { const t = document.querySelector(`#tiles [data-t="${CSS.escape(id)}"]`); if (t) t.remove(); }
