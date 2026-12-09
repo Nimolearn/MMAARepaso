@@ -339,3 +339,8 @@ body.prof #rotate{display:none!important}
  .glinks .btn,.dlg .btn,#mbody .btn{font-size:10px}
 }
 @media (max-height:520px),(max-width:700px){.dz canvas{height:42vh}.dz .dzb .btn{font-size:15px!important;min-height:44px}.dz .dzb .btn b{font-size:10px}.dz .dzq{font-size:15px}}
+
+.emos{display:flex;flex-wrap:wrap;gap:4px}.emb{font-size:18px;line-height:1;padding:3px 4px;border-radius:8px;border:2px solid transparent;background:rgba(255,255,255,.12);cursor:pointer}.emb.on{border-color:var(--gold,#ffd84a);background:rgba(255,216,74,.25)}
+.dbar{height:10px;border-radius:6px;background:rgba(0,0,0,.25);overflow:hidden;margin:6px 0}.dbar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#e63946,#ffd84a,#2ec27e)}
+.opts.kh .opt{color:#fff;font-weight:700}.opts.kh .opt.ka{background:#e21b3c}.opts.kh .opt.kb{background:#1368ce}.opts.kh .opt.good{background:#26890c}.opts.kh .opt.bad{opacity:.5}
+@media (max-height:520px),(max-width:700px){.emb{font-size:15px;padding:2px 3px}}

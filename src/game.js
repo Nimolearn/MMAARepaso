@@ -45,6 +45,8 @@ function save() { if (me) localStorage.setItem(LS, JSON.stringify(me)); }
 let svT = null; function saveSoon() { clearTimeout(svT); svT = setTimeout(save, 400); }
 function load() { try { return JSON.parse(localStorage.getItem(LS)); } catch (e) { return null; } }
 function lookOf(p) { const s = SKINS.find(k => k.id === p.skin) || SKINS[0], g = p.g === "chica" ? "chica" : "chico", base = s.id === "aprendiz"; return { g, skirt: g === "chica" && base, tone: TONES[p.tone || 0], hair: HAIRS[p.hair || 0], shirt: base && g === "chica" ? "#e07a5f" : s.shirt, pants: base && g === "chica" ? "#3d5a80" : s.pants, hat: s.hat, hatc: s.hatc, cape: s.cape }; }
+const MY_EMOS = ["🦊","🐱","🐶","🐼","🐸","🦄","🐙","🦉","🐝","🌵","🌻","🍕","⚽","🎸","🚀","⭐","🔥","💎","🎮","📚"];
+function emoBtns(cur) { return MY_EMOS.map(e => `<button type="button" class="emb ${cur === e ? "on" : ""}" data-e="${e}">${e}</button>`).join(""); }
 function genBtns(cur) { return [["chica", "👧🏻 Chica"], ["chico", "🧒🏻 Chico"]].map(([v, l]) => `<button type="button" class="btn sm gen ${cur === v ? "on" : ""}" data-g="${v}">${l}</button>`).join(""); }
 function crystals(p) { return ALL.filter(w => p.boss && p.boss[w.id]).map(w => w.id); }
 const ABIL = [
@@ -950,6 +952,7 @@ const roster = {}; // para el profe
 const chatLog = [];
 function onMsg(sub, d) {
   if (sub.startsWith("desk/")) return onDesk(d);
+  if (sub === "duel") return duelMsg(d);
   if (sub.startsWith("p/")) {
     if (d.id === myId) return;
     { const o0 = others[d.id]; if (o0 && d.t && o0.t && d.t < o0.t) return; // mensaje viejo que llega tarde por el otro servidor
@@ -1125,7 +1128,7 @@ function showLogin() {
   $("#login").classList.remove("hide");
   const prev = load();
   $("#lgroup").innerHTML = GROUPS.map(g => `<option value="${esc(g)}">Grupo ${esc(g)}</option>`).join("") + `<option value="otro">Otro</option>`;
-  const st = { tone: prev ? prev.tone : 0, hair: prev ? prev.hair : 0, g: prev && prev.g || "chico" };
+  const st = { tone: prev ? prev.tone : 0, hair: prev ? prev.hair : 0, g: prev && prev.g || "chico", e: prev && prev.e || "🦊" };
   if (PLAYPROF || localStorage.getItem("nimolearn_key") === "ok") { const pw = $("#lkey").closest(".pw"); pw.previousElementSibling.style.display = "none"; pw.style.display = "none"; }
   let fresh = false;
   if (prev) { $("#lname").value = prev.name; $("#lgroup").value = prev.group; $("#lcont").textContent = `▶ Continuar como ${prev.name}`;
@@ -1140,6 +1143,8 @@ function showLogin() {
   const iv = setInterval(() => { f++; drawPrev(); }, 220); drawPrev();
   $("#lgen").innerHTML = genBtns(st.g);
   $("#lgen").onclick = e => { const b = e.target.closest("[data-g]"); if (!b) return; st.g = b.dataset.g; $("#lgen").querySelectorAll(".gen").forEach(x => x.classList.toggle("on", x === b)); drawPrev(); };
+  $("#lemo").innerHTML = emoBtns(st.e);
+  $("#lemo").onclick = e => { const b = e.target.closest("[data-e]"); if (!b) return; st.e = b.dataset.e; $("#lemo").querySelectorAll(".emb").forEach(x => x.classList.toggle("on", x === b)); };
   $("#ltone").innerHTML = TONES.map((c, i) => `<button type="button" class="sw ${i === st.tone ? "on" : ""}" style="background:${c}" data-i="${i}"></button>`).join("");
   $("#lhair").innerHTML = HAIRS.map((c, i) => `<button type="button" class="sw ${i === st.hair ? "on" : ""}" style="background:${c}" data-i="${i}"></button>`).join("");
   $("#ltone").onclick = e => { const b = e.target.closest("[data-i]"); if (!b) return; st.tone = +b.dataset.i; $("#ltone").querySelectorAll(".sw").forEach(x => x.classList.toggle("on", x === b)); drawPrev(); };
@@ -1151,7 +1156,7 @@ function showLogin() {
     const name = $("#lname").value.trim().replace(/\s+/g, " ").slice(0, 24); if (name.length < 2) { $("#lname").focus(); return; }
     if (!PLAYPROF && localStorage.getItem("nimolearn_key") !== "ok") { if ($("#lkey").value.trim() !== ACCESS_KEY) { toast("🔒 Clave de acceso incorrecta"); sfx.bad(); $("#lkey").focus(); return; } localStorage.setItem("nimolearn_key", "ok"); }
     clearInterval(iv);
-    me = Object.assign({ id: myId, coins: 0, done: {}, owned: ["aprendiz"], skin: "aprendiz", world: 0, texts: {}, lives: 3, boss: {} }, fresh ? {} : prev || {}, { name, group: $("#lgroup").value, g: st.g, tone: st.tone, hair: st.hair });
+    me = Object.assign({ id: myId, coins: 0, done: {}, owned: ["aprendiz"], skin: "aprendiz", world: 0, texts: {}, lives: 3, boss: {} }, fresh ? {} : prev || {}, { name, group: $("#lgroup").value, g: st.g, e: st.e, tone: st.tone, hair: st.hair });
     if (imported) Object.assign(me, imported, { name, group: $("#lgroup").value });
     if (me.lives == null) me.lives = 3; me.boss = me.boss || {};
     if (PLAYPROF) { me.allOpen = true; me.owned = SKINS.map(k => k.id); if (!prev) { me.skin = "leyenda"; me.coins = 999; } me.lives = 4; }
@@ -1295,23 +1300,129 @@ function drawDeskTile(c, x, y, key) {
   if (it.has("cascos")) { R(c, O, P + 1, Q + 6, 3, 1); R(c, O, P + 1, Q + 7, 1, 1); R(c, O, P + 3, Q + 7, 1, 1); }
   if (it.has("trofeo")) { R(c, "#ffd84a", P + 9, Q - 2, 3, 3); R(c, "#ffd84a", P + 10, Q + 1, 1, 2); }
 }
+function deskTag(c, X, Y, txt, col, fit) {
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.font = "bold 13px VT323, monospace";
+  if (fit) { const mx = T * S - 4; while (txt.length > 3 && c.measureText(txt).width + 6 > mx) txt = txt.slice(0, -2) + "…"; }
+  const w = c.measureText(txt).width + 6, x = (X + 8) * S - w / 2, y = (Y - 4) * S - 14;
+  c.fillStyle = "rgba(27,23,48,.82)"; c.fillRect(x, y, w, 14); c.strokeStyle = col; c.lineWidth = 1; c.strokeRect(x + .5, y + .5, w - 1, 13);
+  c.fillStyle = col; c.fillText(txt, x + 3, y + 11); c.restore();
+}
 function drawDeskTags(c) {
   for (const k in desks) {
     const d = desks[k]; if (!d || !d.id) continue; const [w, x, y] = k.split("-").map(Number); if (w !== world) continue;
-    const mine = d.id === myId, near = Math.abs(player.x - x) <= 2 && Math.abs(player.y - y) <= 2;
-    if (near || mine) nameTag(c, x * T, y * T - 4, mine ? "🪑 Tu estudio" : `📚 Estudio de: ${d.name}`, mine ? "#9bf6ff" : "#ffd84a");
+    const mine = d.id === myId, near = Math.abs(player.x - x) <= 1 && Math.abs(player.y - y) <= 1;
+    const short = (d.name || "").split(" ")[0].slice(0, 10);
+    deskTag(c, x * T, y * T, `${d.e || "🪑"} ${near ? "Estudio de: " + d.name : short}`, mine ? "#9bf6ff" : "#ffd84a", !near);
   }
 }
 function deskKey(wid, x, y) { return `${wid}-${x}-${y}`; }
 function openDesk(wid, x, y) {
   const key = deskKey(wid, x, y), d = desks[key], mine = myDeskKey();
-  if (d && d.id !== myId) return dialog(`Este es el escritorio de ${d.name}${(d.items || []).length ? `: ${d.items.map(i => (DESK_ITEMS.find(k => k.id === i) || {}).ic || "").join(" ")}` : "."} 🙂`, "Escritorio");
+  if (d && d.id !== myId) return deskInfo(d);
   if (d && d.id === myId) return openShop("desk");
   if (IS_PROF) return;
-  const take = () => { if (mine) { const old = desks[mine]; delete desks[mine]; pubDesk(mine); desks[key] = Object.assign({}, old, { key, t: now() }); } else desks[key] = { key, id: myId, name: me.name, items: me.deskItems || [], t: now() }; saveDesks(); pubDesk(key); sfx.crystal(); toast("🪑 ¡Este escritorio ya es tuyo! Decóralo desde la 👕 Tienda."); };
+  const take = () => { if (mine) { const old = desks[mine]; delete desks[mine]; pubDesk(mine); desks[key] = Object.assign({}, old, { key, t: now() }); } else desks[key] = { key, id: myId, name: me.name, e: me.e || "🦊", items: me.deskItems || [], t: now() }; saveDesks(); pubDesk(key); sfx.crystal(); toast("🪑 ¡Este escritorio ya es tuyo! Decóralo desde la 👕 Tienda."); };
   if (mine) talk(["Ya tienes un escritorio en otro sitio. ¿Te mudas aquí con todas tus cosas?"], "Escritorio", null, take); else take();
 }
-function deskSync() { const k = myDeskKey(); if (!k) return; desks[k].name = me.name; desks[k].items = me.deskItems || []; desks[k].t = now(); saveDesks(); pubDesk(k); }
+function deskSync() { const k = myDeskKey(); if (!k) return; desks[k].name = me.name; desks[k].e = me.e || "🦊"; desks[k].items = me.deskItems || []; desks[k].t = now(); saveDesks(); pubDesk(k); }
+// ---------- Duelo por un escritorio (preguntas rápidas tipo Kahoot) ----------
+let duel = null;
+const DUEL_ROUNDS = 3, DUEL_SECS = 15;
+function deskInfo(d) {
+  const its = (d.items || []).map(i => (DESK_ITEMS.find(k => k.id === i) || {}).ic || "").join(" ");
+  const on = others[d.id] && now() - others[d.id].seen < 15000;
+  openModal(`<div class="chead"><span class="tag">Escritorio</span><h2>${esc(d.e || "🪑")} Estudio de: ${esc(d.name)}</h2></div>
+  <p class="ctext">${its ? "En su mesa: " + its : "Todavía no ha decorado su mesa."}</p>
+  <p class="mini">Este sitio ya tiene dueño. Solo puedes quedártelo si le ganas un <b>duelo de preguntas rápidas</b> (${DUEL_ROUNDS} preguntas, gana quien acierte antes). Sus objetos se van con él o ella: tú pondrás los tuyos.</p>
+  <div class="pb2">${IS_PROF ? "" : on ? `<button class="btn" id="dchal">⚔️ Retar a duelo</button>` : `<button class="btn" disabled>⚔️ ${esc(d.name.split(" ")[0])} no está conectado/a ahora</button>`}<button class="btn ghost" id="dno">Cerrar</button></div>`);
+  $("#dno").onclick = closeModal;
+  if ($("#dchal")) $("#dchal").onclick = () => duelChallenge(d);
+}
+function duelChallenge(d) {
+  if (duel) return toast("Ya tienes un duelo en marcha");
+  const did = Math.random().toString(36).slice(2, 9), old = myDeskKey();
+  duel = { did, role: "chal", opp: d.id, oppName: d.name, key: d.key, sc: [0, 0] };
+  pub("duel", { t: "req", did, to: d.id, from: myId, name: me.name, e: me.e || "🦊", items: me.deskItems || [], key: d.key, old: old || null });
+  openModal(`<div class="chead"><span class="tag">Duelo</span><h2>⚔️ Retando a ${esc(d.name)}…</h2></div><p class="ctext">Esperando a que acepte (20 s).</p>`);
+  duel.to = setTimeout(() => { if (duel && duel.did === did && !duel.qs) { duel = null; closeModal(); toast(`⌛ ${esc(d.name)} no ha respondido al reto`); } }, 20000);
+}
+function duelMsg(m) {
+  if (m.t === "req") {
+    if (m.to !== myId || IS_PROF) return;
+    if (duel || !desks[m.key] || desks[m.key].id !== myId) return pub("duel", { t: "no", did: m.did, to: m.from, why: "ocupado" });
+    sfx.door();
+    openModal(`<div class="chead"><span class="tag">Duelo</span><h2>⚔️ ${esc(m.e)} ${esc(m.name)} te reta por tu escritorio</h2></div>
+    <p class="ctext">${DUEL_ROUNDS} preguntas rápidas: gana cada una quien acierte antes. Si empatáis, te lo quedas tú. Tus objetos son tuyos pase lo que pase.</p>
+    <div class="pb2"><button class="btn" id="dyes">⚔️ ¡Acepto!</button><button class="btn ghost" id="dnope">Ahora no</button></div>`);
+    $("#dyes").onclick = () => {
+      const qs = dzPool().slice(0, DUEL_ROUNDS).map(q => ({ q: q.q, A: q.A, B: q.B, ok: q.ok, fb: q.fb }));
+      duel = { did: m.did, role: "ref", opp: m.from, oppName: m.name, req: m, key: m.key, qs, sc: [0, 0], r: 0 };
+      pub("duel", { t: "go", did: m.did, to: m.from, qs, name: me.name }); duelRound();
+    };
+    $("#dnope").onclick = () => { pub("duel", { t: "no", did: m.did, to: m.from }); closeModal(); };
+    return;
+  }
+  if (!duel || m.did !== duel.did) return;
+  if (m.t === "no" && m.to === myId) { clearTimeout(duel.to); duel = null; openModal(`<div class="chead"><span class="tag">Duelo</span><h2>🙅 No ha aceptado el duelo</h2></div><p class="ctext">Prueba en otro momento o busca un escritorio libre.</p>`); return; }
+  if (m.t === "go" && m.to === myId && duel.role === "chal") { clearTimeout(duel.to); duel.qs = m.qs; duel.r = 0; duelRound(); return; }
+  if (m.t === "ans" && duel.role === "ref" && m.from === duel.opp) return duelAnswer(1, m.r, m.ok);
+  if (m.t === "rw" && duel.role === "chal") { duel.sc = m.sc; return duelShowRound(m.r, m.w === 1 ? 0 : m.w === 0 ? 1 : -1, m.next); }
+  if (m.t === "end" && duel.role === "chal") return duelEnd(m.win === 1);
+}
+// índice 0 = yo, 1 = rival (desde mi punto de vista); el árbitro (dueño) decide quién acertó antes
+function duelRound() {
+  const D = duel, q = D.qs[D.r]; D.done = [false, false]; D.locked = false; D.t0 = now();
+  openModal(`<div class="chead"><span class="tag">Duelo · ${D.r + 1}/${D.qs.length}</span><h2>⚔️ Tú ${D.sc[0]} – ${D.sc[1]} ${esc(D.oppName.split(" ")[0])}</h2></div>
+  <div class="dbar"><i id="dbar"></i></div><p class="ctext">${esc(q.q)}</p>
+  <div class="opts kh"><button class="opt ka" data-s="A">▲ ${esc(q.A)}</button><button class="opt kb" data-s="B">◆ ${esc(q.B)}</button></div><div id="dfb"></div>`, "locked");
+  trapLock = true;
+  const bar = $("#dbar"); bar.style.transition = "none"; bar.style.width = "100%"; requestAnimationFrame(() => { bar.style.transition = `width ${DUEL_SECS}s linear`; bar.style.width = "0%"; });
+  mbody.querySelectorAll("[data-s]").forEach(b => b.onclick = () => {
+    if (D.done[0] || D.locked) return; D.done[0] = true; const ok = b.dataset.s === q.ok; b.classList.add(ok ? "good" : "bad"); mbody.querySelectorAll("[data-s]").forEach(x => x.disabled = true);
+    ok ? sfx.ok() : sfx.bad(); $("#dfb").innerHTML = `<p class="mini">${ok ? "✔ ¡Bien! Esperando…" : "✘ Fallo: ahora solo puede ganar tu rival."}</p>`;
+    if (D.role === "ref") duelAnswer(0, D.r, ok); else pub("duel", { t: "ans", did: D.did, from: myId, r: D.r, ok });
+  });
+  if (D.role === "ref") { clearTimeout(D.rt); D.rt = setTimeout(() => duelResolve(-1), DUEL_SECS * 1000 + 800); }
+  else { clearTimeout(D.wd); D.wd = setTimeout(() => { if (duel === D && !D.locked) { duel = null; trapLock = false; closeModal(); toast("⚔️ Duelo cancelado: tu rival se ha desconectado"); } }, (DUEL_SECS + 8) * 1000); }
+}
+function duelAnswer(who, r, ok) {
+  const D = duel; if (!D || D.role !== "ref" || r !== D.r || D.locked) return;
+  D.done[who] = true;
+  if (ok) return duelResolve(who);
+  if (D.done[0] && D.done[1]) duelResolve(-1);
+}
+function duelResolve(w) {
+  const D = duel; if (!D || D.locked) return; D.locked = true; clearTimeout(D.rt);
+  if (w >= 0) D.sc[w]++;
+  const next = D.r + 1 < D.qs.length;
+  pub("duel", { t: "rw", did: D.did, r: D.r, w, sc: [D.sc[1], D.sc[0]], next });
+  duelShowRound(D.r, w, next);
+}
+function duelShowRound(r, w, next) {
+  const D = duel; if (!D) return; D.locked = true; const q = D.qs[r];
+  mbody.querySelectorAll("[data-s]").forEach(x => { x.disabled = true; if (x.dataset.s === q.ok) x.classList.add("good"); });
+  const h = mbody.querySelector(".chead h2"); if (h) h.textContent = `⚔️ Tú ${D.sc[0]} – ${D.sc[1]} ${D.oppName.split(" ")[0]}`;
+  $("#dfb").innerHTML = fbBox(w === 0, (w === 0 ? "¡Punto para ti! " : w === 1 ? `Punto para ${D.oppName.split(" ")[0]}. ` : "Nadie suma en esta. ") + (q.fb || ""));
+  setTimeout(() => { if (duel !== D) return; if (next) { D.r = r + 1; duelRound(); } else if (D.role === "ref") duelFinish(); }, 2600);
+}
+function duelFinish() {
+  const D = duel, chalWins = D.sc[1] > D.sc[0], m = D.req;
+  if (chalWins) {
+    const mineRec = desks[D.key];
+    desks[D.key] = { key: D.key, id: m.from, name: m.name, e: m.e, items: m.items || [], t: now() };
+    if (m.old && m.old !== D.key) desks[m.old] = Object.assign({}, mineRec, { key: m.old, t: now() }); // os cambiáis el sitio
+    saveDesks(); pubDesk(D.key); if (m.old && m.old !== D.key) pubDesk(m.old);
+  }
+  pub("duel", { t: "end", did: D.did, win: chalWins ? 1 : 0 });
+  duelEnd(!chalWins);
+}
+function duelEnd(iWin) {
+  const D = duel; duel = null; trapLock = false; if (!D) return;
+  const stake = D.role === "chal" ? (iWin ? "¡El escritorio es tuyo! Ponle tus cosas desde la 👕 Tienda." : "El escritorio sigue siendo de " + esc(D.oppName) + ".") : (iWin ? "¡Defiendes tu escritorio!" : "Pierdes este sitio, pero tus objetos siguen contigo." + (D.req.old ? " Te quedas con el escritorio de tu rival." : " Busca otro escritorio libre."));
+  if (iWin) { sfx.crystal(); addCoins(10, "por ganar el duelo"); } else sfx.bad();
+  openModal(`<div class="chead"><span class="tag">Duelo</span><h2>${iWin ? "🏆 ¡Has ganado!" : "😅 Has perdido"} (${D.sc[0]} – ${D.sc[1]})</h2></div><p class="ctext">${stake}</p><div class="pb2"><button class="btn" id="dok">Vale ▶</button></div>`);
+  $("#dok").onclick = closeModal;
+}
 // Misiones divergentes (ampliación, más monedas)
 const MISIONES = {
   1: "Inventa una forma de que tu alumnado se autoevalúe SIN poner ninguna nota numérica. ¿Qué instrumento usarías y en qué momento?",
@@ -1545,7 +1656,7 @@ function dzStart() {
   }
   next(); requestAnimationFrame(frame);
 }
-if (Q.has("debug")) window.__nl = { openDesk, openMision, desks: () => desks, getMap, checkTrap, interactObst, openDesafio, dzStart, openChallenge, openBoss, bossFight, openShop, openMap, enterWorld: w => { world = w; }, others: () => others, me: () => me, setMe: o => Object.assign(me, o), openQuick, talkSkip };
+if (Q.has("debug")) window.__nl = { openDesk, duelMsg, deskInfo, openMision, desks: () => desks, getMap, checkTrap, interactObst, openDesafio, dzStart, openChallenge, openBoss, bossFight, openShop, openMap, enterWorld: w => { world = w; }, others: () => others, me: () => me, setMe: o => Object.assign(me, o), openQuick, talkSkip };
 // ---------- Arranque ----------
 document.querySelectorAll(".sala").forEach(e => e.textContent = SALA);
 if (IS_PROF) { $("#login").classList.add("hide"); showProf(); } else showLogin();
@@ -1558,6 +1669,7 @@ function openProfile() {
   <div class="lgrid"><div class="lcol"><label class="lab">Nombre</label><input id="pfname" maxlength="24" value="${esc(me.name)}">
   <label class="lab">Grupo</label><select id="pfgroup">${GROUPS.map(g => `<option value="${esc(g)}" ${g === me.group ? "selected" : ""}>Grupo ${esc(g)}</option>`).join("")}<option value="otro" ${me.group === "otro" ? "selected" : ""}>Otro</option></select>
   <label class="lab">Perfil</label><div id="pfgen" class="sws">${genBtns(st.g)}</div>
+  <label class="lab">Tu emoji (sale en tu escritorio)</label><div id="pfemo" class="sws emos">${emoBtns(me.e || "🦊")}</div>
   <label class="lab">Piel</label><div id="pftone" class="sws">${TONES.map((c, i) => `<button type="button" class="sw ${i === st.tone ? "on" : ""}" style="background:${c}" data-i="${i}"></button>`).join("")}</div>
   <label class="lab">Pelo</label><div id="pfhair" class="sws">${HAIRS.map((c, i) => `<button type="button" class="sw ${i === st.hair ? "on" : ""}" style="background:${c}" data-i="${i}"></button>`).join("")}</div></div>
   <div class="lcol prev"><canvas id="pfprev" width="120" height="120"></canvas><small>El atuendo se cambia en la 👕 Tienda.</small></div></div>
@@ -1570,8 +1682,9 @@ function openProfile() {
   iv = setInterval(() => { f++; draw(); }, 220); draw();
   const pick = (box, k) => $(box).onclick = e => { const b = e.target.closest("[data-i]"); if (!b) return; st[k] = +b.dataset.i; $(box).querySelectorAll(".sw").forEach(x => x.classList.toggle("on", x === b)); draw(); };
   pick("#pftone", "tone"); pick("#pfhair", "hair");
+  st.e = me.e || "🦊"; $("#pfemo").onclick = e => { const b = e.target.closest("[data-e]"); if (!b) return; st.e = b.dataset.e; $("#pfemo").querySelectorAll(".emb").forEach(x => x.classList.toggle("on", x === b)); };
   $("#pfgen").onclick = e => { const b = e.target.closest("[data-g]"); if (!b) return; st.g = b.dataset.g; $("#pfgen").querySelectorAll(".gen").forEach(x => x.classList.toggle("on", x === b)); draw(); };
-  $("#pfsave").onclick = () => { const n = $("#pfname").value.trim().replace(/\s+/g, " ").slice(0, 24); if (n.length < 2) { toast("Escribe tu nombre"); return; } me.name = n; me.group = $("#pfgroup").value; me.g = st.g; me.tone = st.tone; me.hair = st.hair; save(); updateHud(); sendPresence(true); renderPlayers(); clearInterval(iv); closeModal(); toast("✔ Personaje actualizado"); };
+  $("#pfsave").onclick = () => { const n = $("#pfname").value.trim().replace(/\s+/g, " ").slice(0, 24); if (n.length < 2) { toast("Escribe tu nombre"); return; } me.name = n; me.group = $("#pfgroup").value; me.g = st.g; me.tone = st.tone; me.hair = st.hair; me.e = st.e; save(); deskSync(); updateHud(); sendPresence(true); renderPlayers(); clearInterval(iv); closeModal(); toast("✔ Personaje actualizado"); };
   $("#pfcopy").onclick = () => { const i = $("#pfcode"); i.select(); try { navigator.clipboard.writeText(i.value); } catch (e) { document.execCommand("copy"); } toast("📋 Código copiado. Guárdalo en un sitio seguro."); };
   let sure = false;
   $("#pfnew").onclick = () => { if (!sure) { sure = true; $("#pfnew").textContent = "⚠️ ¿Seguro? Pulsa otra vez para borrar y empezar"; return; } localStorage.removeItem(LS); location.reload(); };
