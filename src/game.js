@@ -1605,7 +1605,7 @@ function dzEarned() { return me.dz && me.dz.d === dzToday() ? me.dz.c : 0; }
 function openDesafio() {
   talk([`¡Bienvenid@ a la Sala del Desafío! ⚔️ Es de ampliación: sirve para repasar todos los temas y ganar monedas extra.`, `Hay 4 pruebas retro: 🦘 saltar, 🏹 tiro con arco, 🎈 globos y 🔨 topos. En saltar, estás en la columna del centro. Cuando salga la pregunta, salta a la plataforma de la respuesta correcta: ⬅️ A o B ➡️ (flechas, teclas A/D o tocando el botón).`, `Si fallas, la plataforma se derrumba y caes. Algunas plataformas tienen bichos del olvido: ¡salta encima del correcto para golpearlo! Y date prisa: la columna también se cae. Tienes 3 corazones.`, `Hoy puedes ganar hasta ${DZ_CAP} 🪙 aquí (llevas ${dzEarned()}). Tu récord: nivel ${me.dRec || 0}. ¿Preparad@?`], "Guardiana del Desafío", { look: 3 }, dzMenu);
 }
-const ARC_MODES = { saltar: { ic: "🦘", n: "Saltar", d: "Salta a la plataforma correcta." }, arco: { ic: "🏹", n: "Tiro con arco", d: "Dispara la flecha a la diana con la respuesta buena." }, globos: { ic: "🎈", n: "Globos", d: "Revienta el globo de la respuesta correcta." }, topos: { ic: "🔨", n: "Topos", d: "Golpea al topo que asoma con la respuesta buena." } };
+const ARC_MODES = { saltar: { ic: "🦘", n: "Saltar", d: "Salta a la plataforma correcta." }, arco: { ic: "🏹", n: "Tiro con arco", d: "En primera persona: apunta y dispara a la diana buena." }, globos: { ic: "🎈", n: "Globos", d: "Revienta el globo de la respuesta correcta." }, topos: { ic: "🔨", n: "Topos", d: "Golpea al topo que asoma con la respuesta buena." } };
 function dzMenu() {
   const rec = k => k === "saltar" ? me.dRec || 0 : (me.dRecM || {})[k] || 0;
   openModal(`<div class="chead"><span class="tag">Sala del Desafío</span><h2>⚔️ Elige tu prueba</h2></div><p class="mini">Hoy llevas ${dzEarned()}/${DZ_CAP} 🪙. Las preguntas mezclan dudas rápidas y casos prácticos de todos los temas.</p>
@@ -1624,21 +1624,21 @@ function arcStart(mode) {
   let pool = arcPool(), qi = 0, lvl = 1, hearts = 3, run = 0, combo = 0, q = null, left = 0, tMax = 0, phase = "ask", alive = true, last = performance.now(), parts = [], objs = [], arrow = null, cool = 0, aim = 0, aimV = 1.4, cross = { x: 160, y: 100 }, spawnT = 0, flash = 0;
   MUSIC.play("boss");
   openModal(`<div class="dz arc"><div class="dzh"><b>${M.ic} ${M.n}</b><span id="dzst"></span></div><div class="dzq" id="dzq"></div><div class="arl" id="arl"></div>
-  <div class="dzw"><canvas id="arc" width="${W}" height="${H}"></canvas><div class="dzmsg hide" id="dzmsg"></div></div>
-  <div class="dzb one"><button class="btn" id="arcf">${mode === "arco" ? "🏹 Disparar (ESPACIO)" : mode === "globos" ? "🎯 Toca el globo correcto (o flechas + ESPACIO)" : "🔨 Toca el topo correcto (o teclas 1-6)"}</button></div></div>`, "dz-m");
+  <div class="dzw"><canvas id="arc" width="${W}" height="${H}"></canvas>${mode === "arco" ? `<button class="arcfire" id="arcf2" title="Disparar">🏹</button><div class="archelp">Apunta con el ratón, el dedo o las flechas · dispara con clic, ESPACIO o el botón</div>` : ""}<div class="dzmsg hide" id="dzmsg"></div></div>
+  <div class="dzb one"><button class="btn" id="arcf">${mode === "arco" ? "🏹 ¡DISPARA!" : mode === "globos" ? "🎯 Toca el globo correcto (o flechas + ESPACIO)" : "🔨 Toca el topo correcto (o teclas 1-6)"}</button></div></div>`, "dz-m");
   const cv = $("#arc"), c = cv.getContext("2d"); c.imageSmoothingEnabled = false;
   const st = () => { $("#dzst").innerHTML = `Nivel <b>${lvl}</b> · ${"❤️".repeat(hearts)}${"🖤".repeat(3 - hearts)} · 🪙 +${run}${combo > 1 ? ` · 🔥x${combo}` : ""}`; };
-  const pay = n => { const room = Math.max(0, DZ_CAP - dzEarned()); const g = Math.min(n, room); if (g > 0) { me.dz = { d: dzToday(), c: dzEarned() + g }; me.coins += g; run += g; save(); updateHud(); sfx.coin(); } return g; };
+  const pay = n => { const room = Math.max(0, DZ_CAP - dzEarned()); const g = Math.min(n, room); if (g > 0) { me.dz = { d: dzToday(), c: dzEarned() + g }; me.coins += g; run += g; save(); updateHud(); sfx.coin(); st(); } return g; };
   const L = i => "ABCD"[i];
   const next = () => {
     if (qi >= pool.length) { pool = arcPool(); qi = 0; }
     q = pool[qi++]; phase = "ask"; objs = []; arrow = null; spawnT = 0;
     const len = q.q.length + q.opts.join("").length;
-    tMax = Math.max(10, Math.min(32, 10 + len / 18)) * (1 - Math.min(.3, (lvl - 1) * .02)); left = tMax;
+    tMax = Math.max(10, Math.min(32, 10 + len / 18)) * (1 - Math.min(.3, (lvl - 1) * .02)) * (mode === "arco" ? 1.3 : 1); left = tMax;
     $("#dzq").textContent = q.q; $("#arl").innerHTML = q.opts.map((o, i) => `<div><span style="background:${ARC_COL[i]}">${L(i)}</span>${esc(o)}</div>`).join("");
     $("#dzmsg").classList.add("hide"); st();
     const n = q.opts.length, sp = 1 + lvl * .12;
-    if (mode === "arco") q.opts.forEach((o, i) => objs.push({ i, x: n === 1 ? 250 : 170 + i * (130 / (n - 1)), y: 40 + Math.random() * 120, ph: Math.random() * 6, sp: (.8 + Math.random() * .6) * sp }));
+    if (mode === "arco") q.opts.forEach((o, i) => objs.push({ i, x: n === 1 ? 160 : 60 + i * (200 / (n - 1)), y: 92 - (i % 2) * 10, r: n > 2 ? 21 : 25, ph: Math.random() * 6, sp: (.6 + Math.random() * .4) * Math.min(sp, 1.8) }));
     if (mode === "topos") objs = [0, 1, 2, 3, 4, 5].map(h => ({ h, x: 60 + (h % 3) * 100, y: 90 + Math.floor(h / 3) * 70, up: 0, i: -1, t: 0 }));
   };
   const say = (html, btn) => { const m = $("#dzmsg"); m.innerHTML = html + (btn ? `<br><button class="btn sm" id="dzgo">${btn}</button>` : ""); m.classList.remove("hide"); const g = $("#dzgo"); if (g) g.onclick = e => { e.stopPropagation(); m.classList.add("hide"); hearts > 0 ? next() : over(); }; };
@@ -1652,7 +1652,7 @@ function arcStart(mode) {
     else { hearts--; combo = 0; sfx.bad(); burst(x, y, "#888", 10); st();
       setTimeout(() => { if (!alive) return; say(`${i < 0 ? "⏳ ¡Se acabó el tiempo!" : "✘ Esa no era."}<br><span class="dzfb">✔ La buena: <b>${L(q.ok)} · ${esc(q.opts[q.ok])}</b>${q.fb ? `<br>${esc(q.fb)}` : ""}</span>`, hearts > 0 ? "Seguir ▶" : "Ver resultado ▶"); }, 600); } };
   const fire = () => { if (phase !== "ask") return;
-    if (mode === "arco") { if (arrow || cool > 0) return; arrow = { x: 30, y: 100, vx: Math.cos(aim) * 300, vy: Math.sin(aim) * 300 }; sfx.talk(); }
+    if (mode === "arco") { if (arrow || cool > 0) return; arrow = { sx: W / 2 + (cross.x - W / 2) * .15, sy: H - 10, tx: cross.x, ty: cross.y, k: 0 }; sfx.talk(); }
     else hitAt(cross.x, cross.y); };
   const hitAt = (x, y) => { if (phase !== "ask") return;
     if (mode === "globos") { const b = objs.find(o => !o.pop && (o.x - x) ** 2 + (o.y - y) ** 2 < 17 ** 2); if (b) { b.pop = 1; resolve(b.i, b.x, b.y); } }
@@ -1667,8 +1667,10 @@ function arcStart(mode) {
   const keyUp = e => { delete keysH[e.key]; };
   document.addEventListener("keydown", key, true); document.addEventListener("keyup", keyUp, true);
   function stop() { alive = false; document.removeEventListener("keydown", key, true); document.removeEventListener("keyup", keyUp, true); }
-  cv.addEventListener("pointerdown", e => { const r = cv.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H; if (mode === "arco") fire(); else { cross = { x, y }; hitAt(x, y); } });
+  cv.addEventListener("pointerdown", e => { const r = cv.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H; cross = { x, y }; if (mode === "arco") fire(); else hitAt(x, y); });
+  cv.addEventListener("pointermove", e => { if (mode !== "arco" || e.pointerType === "touch") return; const r = cv.getBoundingClientRect(); cross = { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; });
   $("#arcf").onclick = () => mode === "arco" ? fire() : hitAt(cross.x, cross.y);
+  if ($("#arcf2")) { $("#arcf2").onpointerdown = e => { e.stopPropagation(); e.preventDefault(); fire(); }; $("#arcf").classList.add("big"); }
   const stars = Array.from({ length: 30 }, () => [Math.random() * W, Math.random() * H]);
   function frame(now2) {
     if (!alive) return; if (!$("#arc")) return stop();
@@ -1677,17 +1679,29 @@ function arcStart(mode) {
     parts.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 300 * dt; p.l -= dt; }); parts = parts.filter(p => p.l > 0); if (flash > 0) flash -= dt; if (cool > 0) cool -= dt;
     // fondo
     const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, mode === "globos" ? "#5aaee8" : mode === "topos" ? "#7fc25c" : "#2b2450"); g.addColorStop(1, mode === "globos" ? "#bfe6ff" : mode === "topos" ? "#5f9e45" : "#4a3b78"); c.fillStyle = g; c.fillRect(0, 0, W, H);
-    if (mode === "arco") stars.forEach(s => R(c, "#8f84c7", s[0], s[1], 1, 1));
     if (mode === "globos") { [[40, 30], [200, 50], [270, 20]].forEach(([x, y], k) => { const xx = (x + t * 6 * (k + 1)) % (W + 60) - 30; R(c, "#ffffff", xx, y, 30, 8); R(c, "#ffffff", xx + 6, y - 5, 16, 6); }); }
-    if (mode === "arco") {
-      if (phase === "ask") { aim += aimV * dt * sp * .8; if (aim > .75 || aim < -.75) { aimV = -aimV; aim = Math.max(-.75, Math.min(.75, aim)); } }
-      if (keysH.ArrowUp) aim = Math.max(-.75, aim - 1.2 * dt); if (keysH.ArrowDown) aim = Math.min(.75, aim + 1.2 * dt);
-      objs.forEach(o => { if (phase === "ask") o.y = 100 + Math.sin(t * o.sp * 1.3 + o.ph) * 70; const col = ARC_COL[o.i]; R(c, OUT, o.x - 9, o.y - 13, 18, 26); R(c, "#fff", o.x - 8, o.y - 12, 16, 24); R(c, col, o.x - 6, o.y - 10, 12, 20); R(c, "#fff", o.x - 4, o.y - 6, 8, 12); R(c, col, o.x - 2, o.y - 3, 4, 6); c.fillStyle = OUT; c.font = "bold 10px monospace"; c.textAlign = "center"; c.fillText(L(o.i), o.x, o.y - 16); R(c, "#6b4226", o.x - 1, o.y + 13, 2, H); });
-      // arco
-      const bx = 24, by = 100; c.save(); c.translate(bx, by); c.rotate(aim); R(c, "#a86b3a", -2, -16, 3, 32); R(c, "#eee", -4, -15, 1, 30); if (!arrow && phase === "ask") { R(c, "#ccc", 0, -1, 20, 2); R(c, "#ffd84a", 20, -2, 3, 4); } c.restore();
-      c.save(); c.globalAlpha = .35; for (let k = 1; k < 7; k++) R(c, "#fff", bx + Math.cos(aim) * k * 14, by + Math.sin(aim) * k * 14, 2, 2); c.restore();
-      if (arrow) { arrow.x += arrow.vx * dt; arrow.y += arrow.vy * dt; c.save(); c.translate(arrow.x, arrow.y); c.rotate(Math.atan2(arrow.vy, arrow.vx)); R(c, "#ccc", -12, -1, 14, 2); R(c, "#ffd84a", 2, -2, 3, 4); R(c, "#e63946", -14, -2, 3, 4); c.restore();
-        const h = objs.find(o => Math.abs(arrow.x - o.x) < 8 && Math.abs(arrow.y - o.y) < 13); if (h) { const ax = arrow.x, ay = arrow.y; arrow = null; resolve(h.i, ax, ay); } else if (arrow.x > W || arrow.y < 0 || arrow.y > H) { arrow = null; cool = .25; } }
+    if (mode === "arco") { // primera persona: apuntas con la mira y la flecha vuela hacia el fondo
+      if (keysH.ArrowLeft) cross.x = Math.max(0, cross.x - 140 * dt); if (keysH.ArrowRight) cross.x = Math.min(W, cross.x + 140 * dt); if (keysH.ArrowUp) cross.y = Math.max(20, cross.y - 140 * dt); if (keysH.ArrowDown) cross.y = Math.min(150, cross.y + 140 * dt);
+      // campo de tiro
+      R(c, "#9fd6f5", 0, 0, W, 70); R(c, "#ffffff", (t * 5) % (W + 40) - 40, 14, 34, 7); R(c, "#ffffff", (t * 3 + 160) % (W + 40) - 40, 28, 26, 6);
+      R(c, "#4f8f3a", 0, 62, W, 10); for (let k = 0; k < 12; k++) R(c, "#3e7a2e", k * 28 + 6, 58 + (k % 2) * 3, 14, 6);
+      const gg = c.createLinearGradient(0, 70, 0, H); gg.addColorStop(0, "#8fd16a"); gg.addColorStop(1, "#5f9e45"); c.fillStyle = gg; c.fillRect(0, 70, W, H - 70);
+      c.strokeStyle = "rgba(255,255,255,.35)"; c.lineWidth = 1; for (let k = -3; k <= 3; k++) { c.beginPath(); c.moveTo(W / 2 + k * 12, 72); c.lineTo(W / 2 + k * 90, H); c.stroke(); }
+      objs.forEach(o => { if (phase === "ask") o.cx = o.x + Math.sin(t * o.sp * .6 + o.ph) * 10; const x = o.cx || o.x, y = o.y, col = ARC_COL[o.i], r = o.r;
+        R(c, "#6b4226", x - 2, y, 4, 92 - y + 6); R(c, "#6b4226", x - 10, y + r - 2, 3, 92 - y - r + 8); R(c, "#6b4226", x + 7, y + r - 2, 3, 92 - y - r + 8);
+        [[r + 1, OUT], [r, "#fff"], [r * .75, col], [r * .5, "#fff"], [r * .25, col]].forEach(([rr, cc]) => { c.fillStyle = cc; c.beginPath(); c.arc(x, y, rr, 0, 7); c.fill(); });
+        R(c, OUT, x - 8, y - r - 15, 16, 12); R(c, col, x - 7, y - r - 14, 14, 10); c.fillStyle = "#fff"; c.font = "bold 10px monospace"; c.textAlign = "center"; c.fillText(L(o.i), x, y - r - 6); });
+      if (arrow) { arrow.k += dt / .38; const k = Math.min(1, arrow.k), x = arrow.sx + (arrow.tx - arrow.sx) * k, y = arrow.sy + (arrow.ty - arrow.sy) * k - Math.sin(k * Math.PI) * 18, sz = 1 - k * .8;
+        c.save(); c.translate(x, y); c.scale(sz, sz); R(c, "#7a4a22", -1.5, 0, 3, 26); R(c, "#ccc", -3, -4, 6, 5); R(c, "#e63946", -4, 22, 8, 6); c.restore();
+        if (k >= 1) { const h = objs.find(o => ((o.cx || o.x) - arrow.tx) ** 2 + (o.y - arrow.ty) ** 2 <= (o.r + 3) ** 2); const ax = arrow.tx, ay = arrow.ty; arrow = null; cool = .2; if (h) resolve(h.i, ax, ay); else { burst(ax, ay, "#8a6a3a", 6); sfx.talk(); } } }
+      // mira
+      if (phase === "ask") { const wob = Math.sin(t * 1.7) * 1.2; c.strokeStyle = "#e63946"; c.lineWidth = 1.5; c.beginPath(); c.arc(cross.x + wob, cross.y, 7, 0, 7); c.moveTo(cross.x + wob - 11, cross.y); c.lineTo(cross.x + wob - 4, cross.y); c.moveTo(cross.x + wob + 4, cross.y); c.lineTo(cross.x + wob + 11, cross.y); c.moveTo(cross.x + wob, cross.y - 11); c.lineTo(cross.x + wob, cross.y - 4); c.moveTo(cross.x + wob, cross.y + 4); c.lineTo(cross.x + wob, cross.y + 11); c.stroke(); }
+      // arco en primera persona
+      const bx = W / 2 + (cross.x - W / 2) * .15; c.save(); c.translate(bx, H - 8);
+      c.strokeStyle = OUT; c.lineWidth = 6; c.beginPath(); c.arc(0, 30, 62, Math.PI * 1.12, Math.PI * 1.88); c.stroke(); c.strokeStyle = "#a86b3a"; c.lineWidth = 4; c.stroke();
+      c.strokeStyle = "#eee"; c.lineWidth = 1; c.beginPath(); c.moveTo(-55, 1); c.lineTo(0, arrow || cool > 0 ? 8 : 20); c.lineTo(55, 1); c.stroke();
+      if (!arrow && phase === "ask") { R(c, "#7a4a22", -1.5, -40, 3, 58); R(c, "#ccc", -3, -45, 6, 6); R(c, "#e63946", -4, 12, 8, 7); }
+      R(c, OUT, -11, 8, 22, 14); R(c, "#f1c27d", -10, 9, 20, 12); c.restore();
     }
     if (mode === "globos") {
       if (keysH.ArrowLeft) cross.x = Math.max(0, cross.x - 160 * dt); if (keysH.ArrowRight) cross.x = Math.min(W, cross.x + 160 * dt); if (keysH.ArrowUp) cross.y = Math.max(0, cross.y - 160 * dt); if (keysH.ArrowDown) cross.y = Math.min(H, cross.y + 160 * dt);
