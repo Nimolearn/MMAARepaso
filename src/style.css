@@ -361,3 +361,7 @@ body.prof #rotate{display:none!important}
 .dz .archelp{text-align:center;font-size:13px;opacity:.85;margin-top:4px}
 .dz .dzb.one .btn.big{font-size:22px!important;min-height:56px;letter-spacing:2px;background:#e63946;box-shadow:0 5px 0 #1b1730}
 @media (max-height:520px),(max-width:700px){.dz .arcfire{width:60px;height:60px;font-size:28px;right:8px;bottom:8px}.dz .archelp{font-size:11px}.dz .dzb.one .btn.big{font-size:18px!important;min-height:44px}}
+
+.rprompts{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin:8px 0}
+.rp{background:#fff8e6;border:3px solid #1b1730;box-shadow:3px 3px 0 #1b1730;padding:8px;display:flex;flex-direction:column;gap:4px}.rp p{font-size:14px;margin:0;flex:1}.rp .btn{align-self:flex-start}
+#rtxt{width:100%;box-sizing:border-box;font:inherit;padding:6px;border:3px solid #1b1730}

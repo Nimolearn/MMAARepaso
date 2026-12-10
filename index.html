@@ -370,6 +370,10 @@ body.prof #rotate{display:none!important}
 .dz .archelp{text-align:center;font-size:13px;opacity:.85;margin-top:4px}
 .dz .dzb.one .btn.big{font-size:22px!important;min-height:56px;letter-spacing:2px;background:#e63946;box-shadow:0 5px 0 #1b1730}
 @media (max-height:520px),(max-width:700px){.dz .arcfire{width:60px;height:60px;font-size:28px;right:8px;bottom:8px}.dz .archelp{font-size:11px}.dz .dzb.one .btn.big{font-size:18px!important;min-height:44px}}
+
+.rprompts{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin:8px 0}
+.rp{background:#fff8e6;border:3px solid #1b1730;box-shadow:3px 3px 0 #1b1730;padding:8px;display:flex;flex-direction:column;gap:4px}.rp p{font-size:14px;margin:0;flex:1}.rp .btn{align-self:flex-start}
+#rtxt{width:100%;box-sizing:border-box;font:inherit;padding:6px;border:3px solid #1b1730}
 </style>
 </head>
 <body>
@@ -1658,7 +1662,7 @@ if (Q.has("profe")) document.querySelectorAll("#game #chatlog, #game #tiles, #ga
 const SALA = (Q.get("sala") || "repaso-final").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30) || "repaso-final";
 const IS_PROF = Q.has("profe");
 const PLAYPROF = !IS_PROF && Q.has("jugarprofe");
-const BUILD = "NLB1796891688";
+const BUILD = "NLB1796904745";
 // Si hay una versión nueva publicada, avisar para recargar (evita versiones viejas en caché)
 setInterval(async () => { if (location.protocol !== "https:") return; try { const t = await fetch(location.pathname + "?nocache=" + Date.now(), { cache: "no-store" }).then(r => r.text()); const m = t.match(/NLB(\d{9,})/); if (m && "NLB" + m[1] !== BUILD && !document.querySelector("#upd")) { document.body.insertAdjacentHTML("beforeend", `<div id="upd" style="position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:70;background:#ffd84a;border:3px solid #22202b;padding:8px 12px;font-family:monospace;box-shadow:4px 4px 0 #22202b">✨ Hay una versión nueva del juego <button class="btn sm" onclick="location.reload()">Actualizar</button></div>`); } } catch (e) {} }, 60000);
 const PROF_PIN = "nimo2026";
@@ -1736,7 +1740,7 @@ const HUB = [
   "#...DD...DD...DD...#",
   "6..................8",
   "#..................#",
-  "#..F.........A...T.#",
+  "#..F....R....A...T.#",
   "#..................#",
   "#........99........#",
   "###############X####"
@@ -1763,6 +1767,7 @@ function buildHub() {
     else if (ch === "T") npcs.push({ x, y, kind: "shop" });
     else if (ch === "F") npcs.push({ x, y, kind: "fountain" });
     else if (ch === "A") npcs.push({ x, y, kind: "arena" });
+    else if (ch === "R") npcs.push({ x, y, kind: "recreo" });
     tiles.push(t);
   }
   return { theme: THEMES.hub, tiles, npcs, portals, wid: 0 };
@@ -1896,6 +1901,10 @@ function drawNPC(c, n, t) {
   if (n.kind === "nimo") { drawFox(c, X, Y, t); return bubble(c, X, Y, "?", t); }
   if (n.kind === "shop") { R(c, OUT, X - 2, Y + 4, 20, 12); R(c, "#d63a3a", X - 1, Y + 5, 18, 3); R(c, "#ffffff", X + 2, Y + 5, 3, 3); R(c, "#ffffff", X + 9, Y + 5, 3, 3); R(c, "#c98b3a", X - 1, Y + 8, 18, 7); drawChar(c, X, Y - 6, "down", 0, { tone: TONES[1], hair: HAIRS[4], shirt: "#ffd84a", pants: "#3a3a5a", hat: "wizard", hatc: "#e86ab0" }); return bubble(c, X, Y - 4, "$", t); }
   if (n.kind === "arena") { const f = Math.floor(t / 200) % 2; R(c, OUT, X - 1, Y - 6, 18, 22); R(c, "#7a6f9b", X, Y - 5, 16, 20); R(c, "#9d93c2", X, Y - 5, 16, 3); R(c, "#1e1640", X + 4, Y + 1, 8, 14); R(c, "#4a3b78", X + 5, Y + 2, 6, 13); R(c, "#ffd84a", X + 7, Y + 4 + f, 2, 2); R(c, OUT, X + 3, Y - 12, 10, 7); R(c, "#e63946", X + 4, Y - 11, 8, 5); R(c, "#fff", X + 5, Y - 10, 1, 3); R(c, "#fff", X + 10, Y - 10, 1, 3); R(c, "#fff", X + 6, Y - 9, 4, 1); nameTag(c, X, Y - 10, "⚔️ Desafío", "#ffd84a"); return; }
+  if (n.kind === "recreo") { const f = Math.floor(t / 180) % 4, cols = ["#7df9ff", "#ff4dd2", "#ffd84a", "#5ad17a"];
+    R(c, OUT, X + 1, Y - 8, 14, 24); R(c, "#6a3fc9", X + 2, Y - 7, 12, 22); R(c, "#8f63ff", X + 2, Y - 7, 12, 3); R(c, OUT, X + 3, Y - 3, 10, 8); R(c, "#12102a", X + 4, Y - 2, 8, 6); R(c, cols[f], X + 5 + f, Y, 2, 2); R(c, cols[(f + 2) % 4], X + 9 - f, Y - 1, 1, 1);
+    R(c, "#4a2a99", X + 2, Y + 6, 12, 4); R(c, OUT, X + 5, Y + 4, 1, 3); R(c, "#e63946", X + 4, Y + 3, 3, 2); R(c, "#ffd84a", X + 9, Y + 6, 2, 2); R(c, "#7df9ff", X + 11, Y + 6, 2, 2);
+    nameTag(c, X, Y - 10, "🕹️ Recreo", "#7df9ff"); return; }
   if (n.kind === "fountain") { R(c, OUT, X, Y + 4, 16, 12); R(c, "#9aa4b5", X + 1, Y + 5, 14, 10); R(c, "#5aaee8", X + 3, Y + 7, 10, 5); const f = Math.floor(t / 150) % 3; R(c, "#a8dcff", X + 7, Y - f, 2, 7 + f); R(c, "#ff5a7a", X + 6, Y - 6, 4, 3); R(c, "#ff5a7a", X + 5, Y - 5, 6, 2); nameTag(c, X, Y - 8, "❤️ Fuente de la vida", "#ff9db0"); return; }
   if (n.kind === "sign") { R(c, OUT, X + 7, Y + 8, 3, 8); R(c, "#8a5a2b", X + 8, Y + 9, 1, 7); R(c, OUT, X, Y, 16, 10); R(c, "#d9a55b", X + 1, Y + 1, 14, 8); R(c, "#8a5a2b", X + 3, Y + 3, 10, 1); R(c, "#8a5a2b", X + 3, Y + 5, 8, 1); return bubble(c, X, Y + 2, "!", t); }
   if (n.kind === "boss") { drawBoss(c, X - 8, Y - 14, 1, t, m_th(), !bossReady(world)); return; }
@@ -1985,6 +1994,7 @@ function interact() {
   if (n.kind === "obst") return interactObst(n);
   if (n.kind === "mision") return openMision(world);
   if (n.kind === "caso") return openCaso(world);
+  if (n.kind === "recreo") return openRecreo();
   if (n.kind === "sign2") return dialog(PATIO.intro, "Biblioteca de estudio");
   if (n.kind === "fountain") { me.lives = maxLives(); save(); updateHud(); sfx.crystal(); return dialog("Bebes de la Fuente del Feedback... ¡Recuperas todas las vidas! ❤️ Vuelve cuando lo necesites.", "Fuente de recuperación"); }
   if (n.kind === "boss") return openBoss();
@@ -2986,6 +2996,27 @@ function openDesk(wid, x, y) {
   if (mine) talk(["Ya tienes un escritorio en otro sitio. ¿Te mudas aquí con todas tus cosas?"], "Escritorio", null, take); else take();
 }
 function deskSync() { const k = myDeskKey(); if (!k) return; desks[k].name = me.name; desks[k].e = me.e || "🦊"; desks[k].items = me.deskItems || []; desks[k].t = now(); saveDesks(); pubDesk(k); }
+// ---------- Sala de recreo: crea tus propios juegos con Canva IA ----------
+const CANVA_AI = "https://www.canva.com/ai/";
+const RECREO_PROMPTS = [
+  { ic: "🏆", t: "Concurso", p: "Crea un juego de concurso con 10 preguntas sobre los tres momentos de la evaluación (inicial, continua y final). Que tenga marcador de puntos, una pregunta por pantalla y un feedback corto en cada respuesta." },
+  { ic: "🧩", t: "Arrastra y clasifica", p: "Diseña un juego de arrastrar y soltar para clasificar instrumentos de evaluación (rúbrica, lista de cotejo, diana, portafolio, diario reflexivo) según sirvan para autoevaluar, coevaluar o heteroevaluar. Que diga si aciertas." },
+  { ic: "🔐", t: "Escape room", p: "Haz un escape room digital de 4 candados sobre el feedback: feed-up, feedback y feed-forward. Cada candado se abre respondiendo a un caso de aula. Ambiéntalo en una biblioteca misteriosa." },
+  { ic: "🃏", t: "Memory", p: "Crea un juego de memoria de parejas que una cada metodología activa (ABP, ABR, ABJ, gamificación y flipped classroom) con una forma de evaluarla. Con contador de intentos y animación al acertar." },
+  { ic: "🎡", t: "Ruleta de casos", p: "Inventa un juego de ruleta con 8 situaciones de aula. Al girarla sale un caso y tengo que elegir qué instrumento de evaluación usaría y por qué, entre 3 opciones. Al final, muestra mi puntuación." }
+];
+function openRecreo() {
+  const done = me && me.recreo;
+  openModal(`<div class="chead"><span class="tag">Sala de recreo</span><h2>🕹️ ¡Crea tu propio juego con IA!</h2></div>
+  <p class="ctext">Aquí no hay preguntas: ¡te toca inventar! 👉🏻 Entra en <b>Canva IA</b>, pega uno de estos prompts, pulsa crear y juega con lo que salga. Luego cámbialo a tu gusto: tu tema, tu alumnado, tus colores.</p>
+  <div class="glinks"><a class="btn" href="${CANVA_AI}" target="_blank" rel="noopener">🎨 Abrir Canva IA</a></div>
+  <div class="rprompts">${RECREO_PROMPTS.map((r, i) => `<div class="rp"><b>${r.ic} ${i + 1}. ${esc(r.t)}</b><p>${esc(r.p)}</p><button class="btn sm" data-cp="${i}">📋 Copiar prompt</button></div>`).join("")}</div>
+  <h3>✨ Y ahora, inventa el tuyo</h3><p class="mini">Cuenta qué juego has creado (o pega el enlace para compartirlo) y sale en el 📜 Muro para que lo prueben los demás.${done ? "" : " Te llevas +20 🪙 la primera vez."}</p>
+  <textarea id="rtxt" rows="3" placeholder="Mi juego es… / enlace de Canva"></textarea><div class="pb2"><button class="btn" id="rsend">📤 Compartir en el Muro</button></div>`, "wide");
+  mbody.querySelectorAll("[data-cp]").forEach(b => b.onclick = () => { const txt = RECREO_PROMPTS[+b.dataset.cp].p; try { navigator.clipboard.writeText(txt); } catch (e) { } b.textContent = "✔ Copiado"; toast("📋 Prompt copiado. Pégalo en Canva IA."); setTimeout(() => b.textContent = "📋 Copiar prompt", 2000); });
+  $("#rsend").onclick = () => { const v = $("#rtxt").value.trim(); if (v.length < 10) { toast("Cuéntalo un poco más 🙂"); return; }
+    sendAnswer({ id: "recreo", title: "🕹️ Recreo: mi juego con IA" }, true, 1, v); if (!me.recreo) { me.recreo = 1; save(); addCoins(20, "por crear un juego"); } toast("🕹️ ¡Compartido en el Muro!"); $("#rtxt").value = ""; };
+}
 // ---------- Duelo por un escritorio (preguntas rápidas tipo Kahoot) ----------
 let duel = null;
 const DUEL_ROUNDS = 3, DUEL_SECS = 15;
@@ -3457,7 +3488,7 @@ function dzStart() {
   }
   next(); requestAnimationFrame(frame);
 }
-if (Q.has("debug")) window.__nl = { realEnter: enterWorld, place, tryMove, player: () => player, openDesk, duelMsg, deskInfo, openMision, desks: () => desks, getMap, checkTrap, interactObst, openDesafio, dzStart, dzMenu, arcStart, openCaso, openChallenge, openBoss, bossFight, openShop, openMap, enterWorld: w => { world = w; }, others: () => others, me: () => me, setMe: o => Object.assign(me, o), openQuick, talkSkip };
+if (Q.has("debug")) window.__nl = { realEnter: enterWorld, place, tryMove, player: () => player, openDesk, duelMsg, deskInfo, openMision, desks: () => desks, getMap, checkTrap, interactObst, openDesafio, dzStart, dzMenu, openRecreo, arcStart, openCaso, openChallenge, openBoss, bossFight, openShop, openMap, enterWorld: w => { world = w; }, others: () => others, me: () => me, setMe: o => Object.assign(me, o), openQuick, talkSkip };
 // ---------- Arranque ----------
 document.querySelectorAll(".sala").forEach(e => e.textContent = SALA);
 if (IS_PROF) { $("#login").classList.add("hide"); showProf(); } else showLogin();
