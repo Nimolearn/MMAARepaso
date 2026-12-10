@@ -243,7 +243,7 @@ function drawNPC(c, n, t) {
   if (n.kind === "nimo") { drawFox(c, X, Y, t); return bubble(c, X, Y, "?", t); }
   if (n.kind === "shop") { R(c, OUT, X - 2, Y + 4, 20, 12); R(c, "#d63a3a", X - 1, Y + 5, 18, 3); R(c, "#ffffff", X + 2, Y + 5, 3, 3); R(c, "#ffffff", X + 9, Y + 5, 3, 3); R(c, "#c98b3a", X - 1, Y + 8, 18, 7); drawChar(c, X, Y - 6, "down", 0, { tone: TONES[1], hair: HAIRS[4], shirt: "#ffd84a", pants: "#3a3a5a", hat: "wizard", hatc: "#e86ab0" }); return bubble(c, X, Y - 4, "$", t); }
   if (n.kind === "arena") { const f = Math.floor(t / 200) % 2; R(c, OUT, X - 1, Y - 6, 18, 22); R(c, "#7a6f9b", X, Y - 5, 16, 20); R(c, "#9d93c2", X, Y - 5, 16, 3); R(c, "#1e1640", X + 4, Y + 1, 8, 14); R(c, "#4a3b78", X + 5, Y + 2, 6, 13); R(c, "#ffd84a", X + 7, Y + 4 + f, 2, 2); R(c, OUT, X + 3, Y - 12, 10, 7); R(c, "#e63946", X + 4, Y - 11, 8, 5); R(c, "#fff", X + 5, Y - 10, 1, 3); R(c, "#fff", X + 10, Y - 10, 1, 3); R(c, "#fff", X + 6, Y - 9, 4, 1); nameTag(c, X, Y - 10, "⚔️ Desafío", "#ffd84a"); return; }
-  if (n.kind === "fountain") { R(c, OUT, X, Y + 4, 16, 12); R(c, "#9aa4b5", X + 1, Y + 5, 14, 10); R(c, "#5aaee8", X + 3, Y + 7, 10, 5); const f = Math.floor(t / 150) % 3; R(c, "#a8dcff", X + 7, Y - f, 2, 7 + f); R(c, "#ff5a7a", X + 6, Y - 6, 4, 3); R(c, "#ff5a7a", X + 5, Y - 5, 6, 2); return; }
+  if (n.kind === "fountain") { R(c, OUT, X, Y + 4, 16, 12); R(c, "#9aa4b5", X + 1, Y + 5, 14, 10); R(c, "#5aaee8", X + 3, Y + 7, 10, 5); const f = Math.floor(t / 150) % 3; R(c, "#a8dcff", X + 7, Y - f, 2, 7 + f); R(c, "#ff5a7a", X + 6, Y - 6, 4, 3); R(c, "#ff5a7a", X + 5, Y - 5, 6, 2); nameTag(c, X, Y - 8, "❤️ Fuente de la vida", "#ff9db0"); return; }
   if (n.kind === "sign") { R(c, OUT, X + 7, Y + 8, 3, 8); R(c, "#8a5a2b", X + 8, Y + 9, 1, 7); R(c, OUT, X, Y, 16, 10); R(c, "#d9a55b", X + 1, Y + 1, 14, 8); R(c, "#8a5a2b", X + 3, Y + 3, 10, 1); R(c, "#8a5a2b", X + 3, Y + 5, 8, 1); return bubble(c, X, Y + 2, "!", t); }
   if (n.kind === "boss") { drawBoss(c, X - 8, Y - 14, 1, t, m_th(), !bossReady(world)); return; }
   if (n.quick) { drawSpecial(c, X, Y, 10, t, "#f7c86a"); if (!me.done[n.qid]) bubble(c, X, Y, "?", t); return; }
@@ -421,7 +421,10 @@ function openModal(html, cls = "") { mbody.innerHTML = html; modal.className = "
 function closeModal() { if (trapLock) return toast("🕳️ Primero responde para salir de la trampa"); modal.className = "modal hide"; ttsStop(); updateHud(); }
 // ---------- Leer en voz alta ----------
 let ttsVoice = null;
-function ttsPick() { if (!window.speechSynthesis) return null; const v = speechSynthesis.getVoices().filter(x => /^es/i.test(x.lang)); return v.find(x => /es-ES/i.test(x.lang) && /google|natural|online|helena|laura|elvira|alvaro|pablo/i.test(x.name)) || v.find(x => /es-ES/i.test(x.lang)) || v[0] || null; }
+function ttsPick() { if (!window.speechSynthesis) return null; const v = speechSynthesis.getVoices().filter(x => /^es/i.test(x.lang)); if (!v.length) return null;
+  // siempre la voz más humana disponible: neuronales (Natural/Online) > Google > el resto; mejor de España
+  const score = x => (/natural|online|neural/i.test(x.name) ? 100 : /google/i.test(x.name) ? 60 : /premium|enhanced|mejorada|siri|monica|mónica|jorge|marisol/i.test(x.name) ? 50 : 0) + (/es-ES/i.test(x.lang) ? 20 : /es-(MX|US|419)/i.test(x.lang) ? 8 : 0) + (/elvira|alvaro|ximena|dalia/i.test(x.name) ? 5 : 0);
+  return v.slice().sort((a, b) => score(b) - score(a))[0]; }
 if (window.speechSynthesis) { ttsVoice = ttsPick(); speechSynthesis.onvoiceschanged = () => { ttsVoice = ttsPick(); }; }
 function ttsClean(t) { return (t || "").replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, " ").replace(/[«»"_*▶⏭✕✔✘]/g, " ").replace(/\s+/g, " ").trim(); }
 function ttsStop() { if (window.speechSynthesis) speechSynthesis.cancel(); document.querySelectorAll(".spk.on").forEach(b => b.classList.remove("on")); }
@@ -430,7 +433,7 @@ function ttsSay(text, btn) {
   const was = btn && btn.classList.contains("on"); ttsStop(); if (was) return;
   const parts = ttsClean(text).split(/(?<=[.!?;:])\s+/).filter(x => /\w/.test(x)); if (!parts.length) return;
   if (btn) btn.classList.add("on");
-  parts.forEach((p, i) => { const u = new SpeechSynthesisUtterance(p.trim()); u.lang = "es-ES"; if (ttsVoice) u.voice = ttsVoice; u.rate = 1; if (i === parts.length - 1) u.onend = u.onerror = () => btn && btn.classList.remove("on"); speechSynthesis.speak(u); });
+  parts.forEach((p, i) => { const u = new SpeechSynthesisUtterance(p.trim()); u.lang = "es-ES"; const vv = ttsPick() || ttsVoice; if (vv) { u.voice = vv; u.lang = vv.lang; } u.rate = 1; if (i === parts.length - 1) u.onend = u.onerror = () => btn && btn.classList.remove("on"); speechSynthesis.speak(u); });
 }
 function modalText() { const c = mbody.cloneNode(true); c.querySelectorAll("canvas, textarea, input, select, script, style, .petbar, .tools, .emobar, button:not(.opt):not(.line):not(.chip), a.btn").forEach(x => x.remove()); c.querySelectorAll("p, h2, h3, li, div, .tag, .who, .opt, .line").forEach(x => x.append(". ")); return c.textContent.replace(/(\.\s*){2,}/g, ". "); }
 $("#mspk").onclick = e => { e.stopPropagation(); ttsSay(modalText(), $("#mspk")); };
